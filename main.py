@@ -15,7 +15,7 @@ app = QApplication(sys.argv)
 stack = QStackedWidget()
 stack.setStyleSheet("background-color: #323232;")
 
-# 1. Instantiate your GUI screens AND your Logic handler
+# 1. Instantiate GUI screens AND Logic handler(the results calculator)
 home = HomeScreen()
 setting = SettingsScreen()
 csvscreen = loadCSV()

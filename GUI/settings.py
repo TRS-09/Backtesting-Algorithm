@@ -1,4 +1,4 @@
-from PySide6.QtCore import Signal, Qt
+from PySide6.QtCore import Qt, Signal
 from PySide6.QtGui import QFont
 from PySide6.QtWidgets import (
     QComboBox,
@@ -176,7 +176,10 @@ class SettingsScreen(QWidget):
 
     # Overbought row
     row = QHBoxLayout()
-    over_lbl = QLabel("Overbought:")
+    over_lbl = QLabel(
+        'Overbought: <span style="color: #888; font-size: 13px;">Threshold'
+        " indicating the asset may be overvalued.</span>"
+    )
     over_lbl.setStyleSheet("color: #d0d0d0; font-size: 16px;")
 
     self.rsi_over_box = QComboBox()
@@ -185,15 +188,17 @@ class SettingsScreen(QWidget):
     self.rsi_over_box.setCurrentText("70")
     self.rsi_over_box.setStyleSheet(self.get_combo_style())
 
-    row.addWidget(over_lbl)
-    row.addStretch()
+    row.addWidget(over_lbl, stretch=1)
     row.addWidget(self.rsi_over_box)
     box.addLayout(row)
 
     # Oversold row
     row3 = QHBoxLayout()
-    oversoldlbl = QLabel("Oversold:")
-    oversoldlbl.setStyleSheet("color: #d0d0d0; font-size: 16px;")
+    oversold_lbl = QLabel(
+        'Oversold: <span style="color: #888; font-size: 13px;">Threshold'
+        " indicating the asset may be undervalued.</span>"
+    )
+    oversold_lbl.setStyleSheet("color: #d0d0d0; font-size: 16px;")
 
     self.rsi_oversold_box = QComboBox()
     self.rsi_oversold_box.setFixedWidth(140)
@@ -201,14 +206,16 @@ class SettingsScreen(QWidget):
     self.rsi_oversold_box.setCurrentText("30")
     self.rsi_oversold_box.setStyleSheet(self.get_combo_style())
 
-    row3.addWidget(oversoldlbl)
-    row3.addStretch()
+    row3.addWidget(oversold_lbl, stretch=1)
     row3.addWidget(self.rsi_oversold_box)
     box.addLayout(row3)
 
     # RSI Period row
     row_period = QHBoxLayout()
-    period_lbl = QLabel("RSI Period:")
+    period_lbl = QLabel(
+        'RSI Period: <span style="color: #888; font-size: 13px;">Number of'
+        " candles used to calculate RSI.</span>"
+    )
     period_lbl.setStyleSheet("color: #d0d0d0; font-size: 16px;")
 
     self.rsi_period_box = QComboBox()
@@ -217,8 +224,7 @@ class SettingsScreen(QWidget):
     self.rsi_period_box.setCurrentText("14")
     self.rsi_period_box.setStyleSheet(self.get_combo_style())
 
-    row_period.addWidget(period_lbl)
-    row_period.addStretch()
+    row_period.addWidget(period_lbl, stretch=1)
     row_period.addWidget(self.rsi_period_box)
     box.addLayout(row_period)
 
@@ -246,7 +252,10 @@ class SettingsScreen(QWidget):
 
     # Fast MA row
     row_fast = QHBoxLayout()
-    fast_lbl = QLabel("Fast MA:")
+    fast_lbl = QLabel(
+        'Fast MA: <span style="color: #888; font-size: 13px;">Shorter moving'
+        " average for quick trend reactions.</span>"
+    )
     fast_lbl.setStyleSheet("color: #d0d0d0; font-size: 16px;")
 
     self.sma_fast_box = QComboBox()
@@ -255,14 +264,16 @@ class SettingsScreen(QWidget):
     self.sma_fast_box.setCurrentText("10")
     self.sma_fast_box.setStyleSheet(self.get_combo_style())
 
-    row_fast.addWidget(fast_lbl)
-    row_fast.addStretch()
+    row_fast.addWidget(fast_lbl, stretch=1)
     row_fast.addWidget(self.sma_fast_box)
     box.addLayout(row_fast)
 
     # Slow MA row
     row_slow = QHBoxLayout()
-    slow_lbl = QLabel("Slow MA:")
+    slow_lbl = QLabel(
+        'Slow MA: <span style="color: #888; font-size: 13px;">Longer moving'
+        " average for overall trend direction.</span>"
+    )
     slow_lbl.setStyleSheet("color: #d0d0d0; font-size: 16px;")
 
     self.sma_slow_box = QComboBox()
@@ -271,14 +282,16 @@ class SettingsScreen(QWidget):
     self.sma_slow_box.setCurrentText("30")
     self.sma_slow_box.setStyleSheet(self.get_combo_style())
 
-    row_slow.addWidget(slow_lbl)
-    row_slow.addStretch()
+    row_slow.addWidget(slow_lbl, stretch=1)
     row_slow.addWidget(self.sma_slow_box)
     box.addLayout(row_slow)
 
     # Minimum days row
     row_min = QHBoxLayout()
-    min_lbl = QLabel("Minimum Days:")
+    min_lbl = QLabel(
+        'Minimum Days: <span style="color: #888; font-size: 13px;">Required'
+        " historical window before signals trigger.</span>"
+    )
     min_lbl.setStyleSheet("color: #d0d0d0; font-size: 16px;")
 
     self.sma_min_box = QComboBox()
@@ -287,8 +300,7 @@ class SettingsScreen(QWidget):
     self.sma_min_box.setCurrentText("14")
     self.sma_min_box.setStyleSheet(self.get_combo_style())
 
-    row_min.addWidget(min_lbl)
-    row_min.addStretch()
+    row_min.addWidget(min_lbl, stretch=1)
     row_min.addWidget(self.sma_min_box)
     box.addLayout(row_min)
 
@@ -316,7 +328,10 @@ class SettingsScreen(QWidget):
 
     # ATR Period Row
     row_period = QHBoxLayout()
-    period_lbl = QLabel("ATR Period:")
+    period_lbl = QLabel(
+        'ATR Period: <span style="color: #888; font-size: 13px;">Lookback'
+        " window used to measure market volatility.</span>"
+    )
     period_lbl.setStyleSheet("color: #d0d0d0; font-size: 16px;")
 
     self.atr_period_box = QComboBox()
@@ -325,14 +340,17 @@ class SettingsScreen(QWidget):
     self.atr_period_box.setCurrentText("14")
     self.atr_period_box.setStyleSheet(self.get_combo_style())
 
-    row_period.addWidget(period_lbl)
-    row_period.addStretch()
+    row_period.addWidget(period_lbl, stretch=1)
     row_period.addWidget(self.atr_period_box)
     box.addLayout(row_period)
 
     # ATR Multiplier Row
     row_mult = QHBoxLayout()
-    mult_lbl = QLabel("ATR Multiplier (K-Factor):")
+    mult_lbl = QLabel(
+        'ATR Multiplier (K-Factor): <span style="color: #888;'
+        ' font-size: 13px;">Scales volatility for stop-loss or band'
+        " distances.</span>"
+    )
     mult_lbl.setStyleSheet("color: #d0d0d0; font-size: 16px;")
 
     self.atr_mult_box = QComboBox()
@@ -341,15 +359,17 @@ class SettingsScreen(QWidget):
     self.atr_mult_box.setCurrentText("1.5")
     self.atr_mult_box.setStyleSheet(self.get_combo_style())
 
-    row_mult.addWidget(mult_lbl)
-    row_mult.addStretch()
+    row_mult.addWidget(mult_lbl, stretch=1)
     row_mult.addWidget(self.atr_mult_box)
     box.addLayout(row_mult)
 
     # Cooldown Days Row
     row_min = QHBoxLayout()
-    min_lbl = QLabel("Minimum Cooldown Days:")
-    min_lbl.setStyleSheet("color: #d0d0d0; font-size: 16px;")
+    cooldown_lbl = QLabel(
+        'Minimum Cooldown Days: <span style="color: #888; font-size:'
+        ' 13px;">Mandatory waiting period between sequential trades.</span>'
+    )
+    cooldown_lbl.setStyleSheet("color: #d0d0d0; font-size: 16px;")
 
     self.atr_cooldown_box = QComboBox()
     self.atr_cooldown_box.setFixedWidth(140)
@@ -357,8 +377,7 @@ class SettingsScreen(QWidget):
     self.atr_cooldown_box.setCurrentText("2")
     self.atr_cooldown_box.setStyleSheet(self.get_combo_style())
 
-    row_min.addWidget(min_lbl)
-    row_min.addStretch()
+    row_min.addWidget(cooldown_lbl, stretch=1)
     row_min.addWidget(self.atr_cooldown_box)
     box.addLayout(row_min)
 

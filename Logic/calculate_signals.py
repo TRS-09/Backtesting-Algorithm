@@ -149,7 +149,7 @@ class IndicatorCalculator:
 
         TR_list = []
 
-        # Step 1: Compute True Range for each day
+        #Compute True Range for each day
         for i in range(1, len(highs)):
             high = highs[i]
             low = lows[i]
@@ -162,11 +162,11 @@ class IndicatorCalculator:
             )
             TR_list.append(tr)
 
-        # Step 2: Seed ATR with first period TR average
+        # Seed ATR with first period TR average
         first_atr = sum(TR_list[:period]) / period
         ATR_values = [first_atr]
 
-        # Step 3: Wilder smoothing for remaining ATR values
+        #Wilder smoothing for remaining ATR values
         prev_atr = first_atr
         for tr in TR_list[period:]:
             atr = ((prev_atr * (period - 1)) + tr) / period
