@@ -6,6 +6,7 @@ from GUI.home import HomeScreen
 from GUI.results import Results
 from GUI.settings import SettingsScreen
 from GUI.upload_file import loadCSV
+from GUI.info import InfoScreen
 
 # Import your Logic handler
 from Logic.resultsdata import RecieveData,BacktestRun
@@ -20,17 +21,20 @@ home = HomeScreen()
 setting = SettingsScreen()
 csvscreen = loadCSV()
 results = Results()
+info = InfoScreen()
 logic_handler = RecieveData()  #Instantiates resultsdata to recieve data from the gui screens 
 
 stack.addWidget(home)  # index 0
 stack.addWidget(setting)  # index 1
 stack.addWidget(csvscreen)  # index 2
 stack.addWidget(results)  # index 3
+stack.addWidget(info) #index 4
 
 # Navigation
 home.go_settings.connect(lambda: stack.setCurrentIndex(1))
 home.go_CSV.connect(lambda: stack.setCurrentIndex(2))
 home.go_results.connect(lambda: stack.setCurrentIndex(3))
+home.go_info.connect(lambda: stack.setCurrentIndex(4))
 
 setting.go_home.connect(lambda: stack.setCurrentIndex(0))
 
@@ -38,6 +42,9 @@ csvscreen.go_home.connect(lambda: stack.setCurrentIndex(0))
 csvscreen.go_settings.connect(lambda: stack.setCurrentIndex(1))
 
 results.go_home.connect(lambda: stack.setCurrentIndex(0))
+
+info.go_home.connect(lambda: stack.setCurrentIndex(0))
+
 
 # CSV → HomeScreen button update
 csvscreen.csv_loaded.connect(home.updatestrategyButtonColor)

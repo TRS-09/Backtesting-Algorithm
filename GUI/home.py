@@ -12,6 +12,7 @@ class HomeScreen(QWidget):
     go_results = Signal()
     base_settings = Signal(list)
     run_backtest = Signal()
+    go_info = Signal()
 
     def __init__(self):
         super().__init__()
@@ -93,8 +94,26 @@ class HomeScreen(QWidget):
         label = QLabel("Alter settings for RSI, MA periods, overbought/oversold levels")
         label.setStyleSheet("color: #d0d0d0; font-size: 16px;")
 
+        self.info_button = QPushButton("Info")
+        self.info_button.setFixedWidth(60)
+        self.info_button.setStyleSheet("""
+            QPushButton {
+                background-color: #555;
+                color: white;
+                font-size: 12px;
+                padding: 10px 5px;
+                border-radius: 3px;
+            }
+            QPushButton:hover {
+                background-color: #666;
+            }
+        """)
+        self.info_button.clicked.connect(self.go_info.emit)
+
+
         row.addWidget(self.strategysettingsbtn)
         row.addWidget(label)
+        row.addWidget(self.info_button)
 
         return row
 
