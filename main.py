@@ -60,7 +60,7 @@ home.base_settings.connect(logic_handler.recieve_base_settings)
 logic_handler.ready_to_backtest.connect(home.set_backtest_button_green)
 
 def run_portfolio_if_ready():
-    if logic_handler.ready():
+    if logic_handler.ready():   
         Backtest1.run_portfolio()
     else:
         print(">>>>> Not enough data to calculate portfolio <<<<<")

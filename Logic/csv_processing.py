@@ -1,6 +1,7 @@
 from pathlib import Path
-
+import pandas as pd
 from termcolor import colored
+from datetime import datetime
 
 # Show available CSV files and return the user-selected path. ONLY FOR USE IN CONSOLE. DO NOT CALL IF USING GUI
 def file_find_select():
@@ -25,7 +26,8 @@ def file_find_select():
 class ProcessCSV:
     def __init__(self, file):
         self.file = file
-        self.opens_loc, self.closes_loc, self.date_loc, self.descendingcsv, self.lows_loc, self.highs_loc = self.filetype()
+        #validate here
+        self.opens_loc, self.closes_loc, self.date_loc, self.descendingcsv, self.lows_loc, self.highs_loc = self.validate_csv()
         self.min_year, self.max_year = self.year_range()
         self.dates = []
         self.opens = []
@@ -33,34 +35,6 @@ class ProcessCSV:
         self.highs = []
         self.lows = []
 
-    def filetype(self):
-        # finds out the format of the file
-        with open(self.file, "r") as f:
-            f_line = (f.readline().strip("\n")).split(",")
-            opens_loc = f_line.index("Open")
-            closes_loc = f_line.index("Close")
-            date_loc = f_line.index("Date")
-            highs_loc = f_line.index("High")
-            lows_loc = f_line.index("Low")
-
-            # find if its descending and ensure its not between a month, if it is, go down a few lines and recheck
-            f_line1 = (f.readline().strip("\n")).split(",")
-            f_line2 = (f.readline().strip("\n")).split(",")
-            if ((f_line1[date_loc].split("-"))[1] == (f_line2[date_loc].split("-"))[1]) and (
-                (f_line1[date_loc].split("-"))[2] > (f_line2[date_loc].split("-"))[2]
-            ):
-                descendingcsv = True
-            else:
-                descendingcsv = False
-            if (f_line1[date_loc].split("-"))[1] != (f_line2[date_loc].split("-"))[1]:
-                f_line1 = f_line2
-                f_line2 = (f.readline().strip("\n")).split(",")
-                if (f_line1[date_loc].split("-"))[2] > (f_line2[date_loc].split("-"))[2]:
-                    descendingcsv = True
-                else:
-                    descendingcsv = False
-
-            return opens_loc, closes_loc, date_loc, descendingcsv, lows_loc, highs_loc
 
     # Return the minimum and maximum year available in the selected CSV.
     def year_range(self):
@@ -129,3 +103,91 @@ class ProcessCSV:
                         self.closes.append(float(line[self.closes_loc]))
                         self.highs.append(float(line[self.highs_loc]))
                         self.lows.append(float(line[self.lows_loc]))
+        
+    # Validate the csv, raising errors if invalid data is found
+    # Call before doing anything else
+    def validate_csv(self):
+        df = pd.read_csv(self.file)
+        row_count = len(df)  #length of file exluding the header row 
+
+        # Finds out if all the headers are there, and where each header is located
+        
+        possbile_column_names = { #dictionary of all realistic column headers
+        "0": ["date", "dates", "timestamp", "time", "datetime", "dt", "day", "date/time"],
+        "1": ["open", "openprice", "open_price", "opening", "open price", "open_p"],
+        "2": ["high", "highprice", "high_price", "max", "maximum", "high price", "high_p"],
+        "3": ["low", "lowprice", "low_price", "min", "minimum", "low price", "low_p"],
+        "4": ["close", "closeprice", "close_price", "closing", "adj close", "adjusted close", "close price", "close_p", "adj_close"]
+        }
+
+        header_locations = ["","","","",""] #date,open,high,low,close
+        with open(self.file, "r") as f:
+            column = 0 #counts which column its on
+            f_line = (f.readline().strip("\n")).split(",") #splits the header row into a list
+            for header in f_line: #iterate though headers
+                for col_key in possbile_column_names: #iterate though keys
+                    if header.lower() in possbile_column_names[col_key]: #if the header is in the dictionary, append the key of the current values to the list
+                        header_locations[int(col_key)] = column
+                column += 1
+
+            #check all headers have been assigned a location, if not raises an error
+            if "" in header_locations:
+                self.fatalerror = True #ensures no other programs can be run until this value is changed to false
+                print("Fatal Error: Column missing")
+            else:
+                self.fatalerror = False
+
+
+            date_loc,opens_loc,highs_loc,lows_loc,closes_loc = header_locations[0],header_locations[1],header_locations[2],header_locations[3],header_locations[4] # assigns the variables to each data point in the list
+
+
+
+            for ch in f.readline().strip("\n").split(",")[date_loc].strip(" "): #find out what the character splitting the day, month and year is (/,-...)
+                if not ch.isdigit():
+                    split_ch = ch
+
+            #check the format of the dates (dd/mm/yyyy)
+            date = f.readline().strip("\n").split(",")[date_loc].split(split_ch)
+            #find a date with 1 data typer greater than 12 (must be the days if its greater than 12)
+            while not(any(int(day)>13 for day in date)):
+                date = f.readline().strip("\n").split(",")[date_loc].split(split_ch)
+
+            for i in range(3):
+                if len(date[i]) > 3:
+                    year = i
+                elif int(date[i]) >12:
+                    day = i
+            
+            remaining = {1,2,3} - {day,year} #find the location of the day,month and year 
+
+            month = remaining.pop()
+            format_list = ["","",""]
+            format_list[day] = "%d"
+            format_list[month] = "%m"
+            format_list[year] = "%Y"
+
+            format = split_ch.join(format_list)     #format of the date                     
+        
+        
+            #check every 10th line is chronological and then if its ascending and decsinding
+
+            prev_date = datetime.strptime(f.readline().strip("\n").split(",")[date_loc],format).date() #get first date
+            for i in range(0,row_count-10,10): 
+                current_line = f.readline().strip("\n").split(",")[date_loc]
+                current_date = datetime.strptime(current_line, format).date() #next date
+
+                if current_date < prev_date:
+                    descending_csv = True
+                elif current_date > prev_date:
+                    descending_csv = False
+                else:
+                    self.fatalerror = True
+                    print("Fatal Error: Dates not comparable")
+                
+                prev_date = current_date
+
+
+        
+        return  opens_loc, closes_loc, date_loc, descending_csv, lows_loc, highs_loc
+
+    

@@ -170,7 +170,7 @@ class InfoScreen(QWidget):
         layout.addWidget(lbl_title)
 
         # Description Header & Text
-        lbl_desc_title = QLabel("What it is (In plain English):")
+        lbl_desc_title = QLabel("What it is:")
         lbl_desc_title.setStyleSheet("color: white; font-size: 14px; font-weight: bold; border: none;")
         layout.addWidget(lbl_desc_title)
 

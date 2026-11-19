@@ -378,27 +378,30 @@ class loadCSV(QWidget):
             print("No file selected")
             return
 
-        # Remap column indices into readable display strings
-        col_indexes = list(self.CSV.filetype())
-        col_indexes.pop(3)
+        #validate it
+        processor = ProcessCSV(self.file_path)
 
-        names = ["Opens", "Closes", "Dates", "Lows", "Highs"]
-        available_columns_in_order = []
-        mapped = sorted(zip(col_indexes, names))
+        if getattr(processor, "fatalerror", True):
+            self.columns_label.setText("Validation failed: fatal error detected.")
+            return
+        else:
 
-        for i in mapped:
-            available_columns_in_order.append(i[1])
-            
-        # Send file to main, then results data
-        if self.file_path != None:  
-            self.file_path_got.emit(self.file_path)
+            # 2. Build the column header order string (e.g. "date|open|high|low|close")
+            # Maps each column index (0, 1, 2, ...) to its canonical name or actual CSV header
+            index_to_name = {
+                processor.date_loc: "Date",
+                processor.opens_loc: "Opens",
+                processor.highs_loc: "Highs",
+                processor.lows_loc: "Lows",
+                processor.closes_loc: "Closes",
+            }
 
-        # Emit a signal containing all the columns in the order they are in in the CSV
-        self.columns_validated.emit(available_columns_in_order)
+            # Sort by column index so the string reflects left-to-right order in the CSV
+            ordered_headers = [index_to_name[idx] for idx in sorted(index_to_name)]
+            header_order_str = " | ".join(ordered_headers)
 
-        # Show columns detected on screen
-        columns_label_text = " | ".join(available_columns_in_order)
-        self.columns_label.setText(columns_label_text)
+            # Example output / UI update
+            self.columns_label.setText(header_order_str)
 
     # ------------------------------------------------------------
     # Drag & Drop
