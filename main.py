@@ -19,7 +19,7 @@ stack.setStyleSheet("background-color: #323232;")
 # 1. Instantiate GUI screens AND Logic handler(the results calculator)
 home = HomeScreen()
 setting = SettingsScreen()
-csvscreen = loadCSV()
+csvscreen = loadCSV ()
 results = Results()
 info = InfoScreen()
 logic_handler = RecieveData()  #Instantiates resultsdata to recieve data from the gui screens 

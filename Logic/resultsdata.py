@@ -113,7 +113,7 @@ class BacktestRun(QObject):  #Inherits from QObject
 
     def calculate_signals(self):
         self.CSV = ProcessCSV(self.logic.file)
-        self.CSV.filetype()
+        self.CSV.validate_csv()
         self.CSV.load_price_data(self.logic.start_year, self.logic.end_year)
 
         self.Signals = IndicatorCalculator(

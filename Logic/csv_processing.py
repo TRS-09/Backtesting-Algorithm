@@ -51,7 +51,6 @@ class ProcessCSV:
         self.file = file
 
         # Validate the CSV and identify the locations of required columns
-        #validate here
         self.opens_loc, self.closes_loc, self.date_loc, self.descendingcsv, self.lows_loc, self.highs_loc = self.validate_csv()
 
         # Determine the earliest and latest years available in the CSV
@@ -242,16 +241,16 @@ class ProcessCSV:
             for ch in f.readline().strip("\n").split(",")[date_loc].strip(" "):
                 if not ch.isdigit():
                     split_ch = ch
-
             #check the format of the dates (dd/mm/yyyy)
 
             date = f.readline().strip("\n").split(",")[date_loc].split(split_ch)
 
-            #find a date with 1 data typer greater than 12 (must be the days if its greater than 12)
-            while not(any(int(day)>13 for day in date)):
+            #find a date with 1 data typer greater than 12 (which is also less than 4 long) (must be the days if its greater than 12)
+            while not(any(int(data)>13 and len(data) <4 for data in date)):
                 date = f.readline().strip("\n").split(",")[date_loc].split(split_ch)
 
             # Identify the positions of the day, month and year
+            print(date)
             for i in range(3):
                 if len(date[i]) > 3:
                     year = i
@@ -261,6 +260,7 @@ class ProcessCSV:
             remaining = {1,2,3} - {day,year} #find the location of the day,month and year
 
             month = remaining.pop()
+
 
             # Build the date format string using the identified positions
             format_list = ["","",""]
