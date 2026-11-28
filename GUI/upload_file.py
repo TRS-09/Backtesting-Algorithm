@@ -488,6 +488,7 @@ class loadCSV(QWidget):
         # Gets the file path from the file dropped, and displays it  
         self.file_path = file_path
         self.file_label.setText(file_path)
+        self.file_path_got.emit(self.file_path)
 
         self.CSV = ProcessCSV(file_path)
         self.build_year_dropdowns()
