@@ -51,7 +51,7 @@ class ProcessCSV:
         self.file = file
 
         # Validate the CSV and identify the locations of required columns
-        self.opens_loc, self.closes_loc, self.date_loc, self.descendingcsv, self.lows_loc, self.highs_loc = self.validate_csv()
+        self.opens_loc, self.closes_loc, self.date_loc, self.descendingcsv, self.lows_loc, self.highs_loc, self.date_format, self.fatalerror = self.validate_csv()
 
         # Determine the earliest and latest years available in the CSV
         self.min_year, self.max_year = self.year_range()
@@ -297,4 +297,4 @@ class ProcessCSV:
 
 
         # Return the column locations and CSV ordering information
-        return  opens_loc, closes_loc, date_loc, descending_csv, lows_loc, highs_loc
+        return  opens_loc, closes_loc, date_loc, descending_csv, lows_loc, highs_loc, format, self.fatalerror

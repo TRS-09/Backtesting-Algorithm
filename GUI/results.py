@@ -1,5 +1,5 @@
 from PySide6.QtWidgets import (
-    QWidget, QVBoxLayout, QLabel, QPushButton, 
+    QWidget, QVBoxLayout, QLabel, QPushButton,
     QHBoxLayout, QFrame, QTextEdit
 )
 from PySide6.QtCore import Qt, Signal
@@ -105,17 +105,17 @@ class Results(QWidget):
         header = QLabel("📈 Matplotlib Graph")
         header.setStyleSheet("color: white; font-size: 20px; font-weight: bold;")
 
-        # 1. Create Matplotlib Figure & Subplot styled for dark theme
+        # Create Matplotlib Figure & Subplot styled for dark theme
         self.fig = Figure(facecolor='#2b2b2b')
         self.ax = self.fig.add_subplot(111)
         self.ax.set_facecolor('#2b2b2b')
-        
+
         # Style axis lines, ticks, and labels for dark mode visibility
         self.ax.tick_params(colors='#d0d0d0', labelsize=10)
         for spine in self.ax.spines.values():
             spine.set_edgecolor('#555')
 
-        # 2. Create the Canvas widget
+        # Create the Canvas widget
         self.canvas = FigureCanvas(self.fig)
         self.canvas.setStyleSheet("""
             QWidget {
@@ -180,34 +180,138 @@ class Results(QWidget):
     # ------------------------------------------------------------
     # Graph Plotting Helper
     # ------------------------------------------------------------
-    def update_graph(self, series_list, title="Portfolio Performance"):
-            self.ax.clear()
-            
-            # Loop through each series and plot it
-            for series in series_list:
-                x = series.get("x")
-                y = series.get("y")
-                label = series.get("label", "")
-                color = series.get("color", None)
-                
-                self.ax.plot(x, y, label=label, color=color, linewidth=2)
-                
-            self.ax.set_title(title, color='white', fontsize=12, pad=10)
-            
-            # Re-apply dark theme styling after clearing axes
-            self.ax.set_facecolor('#2b2b2b')
-            self.ax.tick_params(colors='#d0d0d0', labelsize=10)
-            for spine in self.ax.spines.values():
-                spine.set_edgecolor('#555')
-                
-            # Add a styled legend if labels are provided
-            if any(s.get("label") for s in series_list):
-                legend = self.ax.legend(
-                    facecolor='#323232', 
-                    edgecolor='#555', 
-                    labelcolor='white',
-                    fontsize=10
-                )
-                
-            self.fig.tight_layout()
+    def _clean_y_values(self, y_vals):
+        # Swap None padding with NaN so matplotlib skips unstarted days cleanly
+        if not y_vals:
+            return []
+        return [float("nan") if v is None else float(v) for v in y_vals]
+
+    def _find_starting_cash(self, series_list):
+        # Grab the first valid numerical balance across the strategy series
+        for series in series_list:
+            for val in series.get("y") or []:
+                if val is not None:
+                    return float(val)
+        return None
+
+    def _plot_savings_benchmark(self, ref_x, x_to_idx, starting_cash, rate=0.05):
+        # Plot a compound savings benchmark across the visible calendar range
+        if not ref_x or starting_cash is None:
+            return
+
+        start_year = int(str(ref_x[0])[:4])
+        end_year = int(str(ref_x[-1])[:4])
+
+        # Find the earliest index on the reference x-axis where a year starts
+        year_start_indices = {}
+        for idx, dt_str in enumerate(ref_x):
+            yr_str = str(dt_str)[:4]
+            if yr_str.isdigit():
+                yr = int(yr_str)
+                if yr not in year_start_indices:
+                    year_start_indices[yr] = idx
+
+        x_idx = [0]
+        y_vals = [starting_cash]
+        current_cash = starting_cash
+
+        for yr in range(start_year + 1, end_year + 2):
+            current_cash = current_cash * (1.0 + rate)
+            milestone_date = f"{yr}-01-01"
+            if milestone_date in x_to_idx:
+                idx = x_to_idx[milestone_date]
+                if idx not in x_idx:
+                    x_idx.append(idx)
+                    y_vals.append(current_cash)
+            elif yr in year_start_indices:
+                idx = year_start_indices[yr]
+                if idx not in x_idx:
+                    x_idx.append(idx)
+                    y_vals.append(current_cash)
+
+        last_idx = len(ref_x) - 1
+        if last_idx not in x_idx:
+            x_idx.append(last_idx)
+            y_vals.append(current_cash)
+
+        self.ax.plot(
+            x_idx,
+            y_vals,
+            label=f"Savings Account ({int(rate * 100)}% AER)",
+            color="#9e9e9e",
+            linewidth=2,
+            linestyle="--",
+        )
+
+    def update_graph(self, series_list, title="Portfolio Performance", include_savings=True):
+        self.ax.clear()
+
+        if not series_list:
             self.canvas.draw()
+            return
+
+        # Use the longest x series (full calendar dates) as the reference axis
+        ref_series = max(series_list, key=lambda s: len(s.get("x") or []))
+        ref_x = ref_series.get("x") or []
+        x_to_idx = {dt: idx for idx, dt in enumerate(ref_x)}
+
+        has_any_label = False
+
+        for series in series_list:
+            raw_x = series.get("x") or []
+            clean_y = self._clean_y_values(series.get("y"))
+            label = series.get("label", "")
+            color = series.get("color", None)
+
+            # Skip a pre-built savings dict if we draw the benchmark directly here
+            if "Savings Account" in label and include_savings:
+                continue
+
+            if label:
+                has_any_label = True
+
+            # Map date strings onto reference calendar indices so every curve lines up
+            mapped_x = [x_to_idx[dt] for dt in raw_x if dt in x_to_idx]
+            mapped_y = [
+                clean_y[i] for i, dt in enumerate(raw_x)
+                if dt in x_to_idx and i < len(clean_y)
+            ]
+
+            if mapped_x and mapped_y:
+                self.ax.plot(mapped_x, mapped_y, label=label, color=color, linewidth=2)
+
+        if include_savings:
+            starting_cash = self._find_starting_cash(series_list)
+            self._plot_savings_benchmark(ref_x, x_to_idx, starting_cash, rate=0.05)
+            has_any_label = True
+
+        self.ax.set_title(title, color='white', fontsize=12, pad=10)
+        self.ax.set_xlabel("YEAR", color='#d0d0d0', fontsize=10)
+        self.ax.set_ylabel("PORTFOLIO (£)", color='#d0d0d0', fontsize=10)
+
+        # Apply year ticks once from the first series that provides them
+        tick_indices = next(
+            (s.get("tick_indices") for s in series_list if s.get("tick_indices")),
+            None,
+        )
+        if tick_indices and ref_x:
+            valid_ticks = [i for i in tick_indices if 0 <= i < len(ref_x)]
+            self.ax.set_xticks(valid_ticks)
+            self.ax.set_xticklabels([str(ref_x[i])[:4] for i in valid_ticks])
+
+        # Re-apply dark theme styling after clearing axes
+        self.ax.set_facecolor('#2b2b2b')
+        self.ax.tick_params(colors='#d0d0d0', labelsize=10)
+        for spine in self.ax.spines.values():
+            spine.set_edgecolor('#555')
+
+        if has_any_label:
+            self.ax.legend(
+                facecolor='#323232',
+                edgecolor='#555',
+                labelcolor='white',
+                fontsize=9,
+            )
+
+        self.fig.tight_layout()
+        self.canvas.draw()

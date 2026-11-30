@@ -1,4 +1,3 @@
-import copy
 from datetime import datetime, timedelta
 from PySide6.QtCore import QObject, Signal
 
@@ -8,108 +7,166 @@ from Logic.portfolio import Portfolio
 
 
 # ============================================================
-# GRAPH PLOTTING SERIES BUILDER
+# PLOTTING DATA PREP
 # ============================================================
 
-# Build plot-friendly x/y series that include non-trading calendar days.
+# Fills in non-trading days (like weekends) so line plots don't jump awkwardly across gaps
 class PlotData:
-    def __init__(self, dates, delay, portfolio_values):
-        self.calendar_dates = self.plotting_dates(dates)
-        self.dates = dates
-        self.delay = delay
-        self.portfolio_plot = self.graph_plot_values(dates, portfolio_values, delay)
+    def __init__(self, dates, delay, portfolio_values, format):
+        self.dates = list(dates) if dates else []
+        self.format = format
+        self.portfolio_values = list(portfolio_values) if portfolio_values else []
+        self.delay = max(0, int(delay))
+
+        self.calendar_dates = self.plotting_dates(self.dates)
+        self.portfolio_plot = self.graph_plot_values(
+            self.dates, self.portfolio_values, self.delay
+        )
+        self.year_tick_indices = self.build_year_tick_indices(self.calendar_dates)
 
     def plotting_dates(self, dates):
-        """
-        Converts dates from CSV where there is gaps on weekends, and fills in gaps on weekends (essential for matplot)
-        Input is expected to be trading dates (YYYY-MM-DD) in ascending order.
-        """
+        # Expects trading dates in YYYY-MM-DD format, ascending
+        if not dates:
+            return []
+
         dates_plt = []
-        # Walk through adjacent pairs and measure the day gap between them.
+
         for i in range(0, len(dates) - 1):
-            prev_date = datetime.strptime(dates[i], "%Y-%m-%d")
-            present_date = datetime.strptime(dates[i + 1], "%Y-%m-%d")
-            consecutive = (present_date - prev_date).days == 1
-            gap = ((present_date - prev_date).days) - 1
-            if consecutive:
-                # Normal trading-day step: append the current normal day.
-                dates_plt.append(str(prev_date.date()))
-            if not consecutive:
-                # Gap detected: add current day first, then fill each missing day.
-                dates_plt.append(str(prev_date.date()))
-                for _ in range(0, gap):
-                    new_date = prev_date + timedelta(days=1)
-                    prev_date = copy.deepcopy(new_date)
-                    dates_plt.append(str(new_date.date()))
-        # The loop appends the "left" date of each pair, so add the last original date here.
+            prev_date = datetime.strptime(dates[i], self.format)
+            present_date = datetime.strptime(dates[i + 1], self.format)
+            gap = (present_date - prev_date).days - 1
+
+            # Add the current trading day first
+            dates_plt.append(str(prev_date.date()))
+
+            # Fill any missing calendar days (weekends, bank holidays, etc.)
+            if gap > 0:
+                for _ in range(gap):
+                    prev_date = prev_date + timedelta(days=1)
+                    dates_plt.append(str(prev_date.date()))
+
+        # Loop stops one short of the end, so append the final date manually
         dates_plt.append(dates[-1])
         return dates_plt
 
     def graph_plot_values(self, dates, portfolio_values, delay):
-        """
-        Expand portfolio values to match calendar dates for plotting.
+        # Line up the start of the plotted series with where the strategy actually starts
+        if not self.calendar_dates or not dates or not portfolio_values:
+            return []
 
-        Pad the portfolio with NONE until offset
-        If trade day == calender day, append portfolio value, else append previous portfolio
-        """
-        # Convert trading-day delay into the equivalent calendar-day index.
         offset = self.find_offset(self.calendar_dates, dates, delay)
-        new_portfolio_values = []
-        # Left-pad with None so y starts at same calendar index as first portfolio value.
-        for _ in range(offset):
-            new_portfolio_values.append(None)
+        new_portfolio_values = [None] * offset
+
+        # Map dates to a set for O(1) lookup while scanning calendar days
+        trading_day_set = set(dates)
         j = 0
-        for i in self.calendar_dates[offset:]:
-            # Carry forward last known portfolio value across market-closed days.
-            prev_value = portfolio_values[j]
-            if i in dates:
+        last_val = portfolio_values[0]
+
+        for cal_day in self.calendar_dates[offset:]:
+            if j < len(portfolio_values):
+                last_val = portfolio_values[j]
+
+            if cal_day in trading_day_set and j < len(portfolio_values):
                 new_portfolio_values.append(portfolio_values[j])
                 j += 1
             else:
-                new_portfolio_values.append(prev_value)
+                # Hold the last known portfolio value on days the market is closed
+                new_portfolio_values.append(last_val)
+
         return new_portfolio_values
 
     def find_offset(self, plting_dates, dates, delay):
-        """
-        Map trading-day delay -> calendar-day offset in `plting_dates`.
+        # Find where the trading day at `delay` lands in the full calendar date list
+        if not dates or not plting_dates:
+            return 0
 
-        Example: if delay=30, locate `dates[30]` inside the calendar-expanded list.
-        The index where it appears is the number of calendar points to skip/pad.
-        """
-        trade_date = dates[delay]
-        offset = 0
-        for i in plting_dates:
-            if trade_date != i:
-                offset += 1
-            else:
-                break
-        return offset
+        safe_delay = min(delay, len(dates) - 1)
+        trade_date = dates[safe_delay]
+
+        for idx, cal_day in enumerate(plting_dates):
+            if cal_day == trade_date:
+                return idx
+
+        return 0
+
+    def build_year_tick_indices(self, calendar_dates):
+        # Grab the index each time the year changes so x-axis ticks stay readable
+        if not calendar_dates:
+            return []
+
+        tick_indices = []
+        last_year = None
+
+        for idx, dt_str in enumerate(calendar_dates):
+            year = dt_str.split("-")[0]
+            if year != last_year:
+                tick_indices.append(idx)
+                last_year = year
+
+        # Include the last date if there is a wide enough gap after the final year tick
+        if tick_indices and (len(calendar_dates) - 1 - tick_indices[-1] > 100):
+            tick_indices.append(len(calendar_dates) - 1)
+
+        return tick_indices
+
+    @staticmethod
+    def build_savings_series(starting_cash, start_year, end_year, calendar_dates, rate=0.05):
+        # Benchmark curve assuming a fixed annual savings rate (default 5% AER)
+        if not calendar_dates:
+            return {"x": [], "y": [], "label": f"Savings Account ({int(rate * 100)}% AER)"}
+
+        cash = float(starting_cash)
+        start_y = int(start_year)
+        end_y = int(end_year)
+
+        # Build year-by-year points aligned with calendar_dates where possible
+        x_values = [calendar_dates[0]]
+        y_values = [cash]
+
+        current_val = cash
+        for year in range(start_y + 1, end_y + 2):
+            current_val = current_val * (1.0 + rate)
+            milestone_date = f"{year}-01-01"
+            if milestone_date in calendar_dates and milestone_date not in x_values:
+                x_values.append(milestone_date)
+                y_values.append(current_val)
+
+        if calendar_dates[-1] not in x_values:
+            x_values.append(calendar_dates[-1])
+            y_values.append(current_val)
+
+        return {
+            "x": x_values,
+            "y": y_values,
+            "label": f"Savings Account ({int(rate * 100)}% AER)",
+        }
 
 
 # ============================================================
-# DATA & BACKTEST ORCHESTRATION
+# BACKTEST STATE & EXECUTION
 # ============================================================
 
 class RecieveData(QObject):
 
-    # Signal for changing colour of backtest button/results button to show there is enough data to begin
+    # Tells the GUI we have everything needed to kick off a backtest
     ready_to_backtest = Signal()
 
     def __init__(self):
         super().__init__()
-        # To know if data required has been entered/is present
+
+        # Track whether each required input group has come in from the UI
         self.settings_present = False
         self.years_present = False
         self.file_present = False
         self.base_settings_present = False
 
-        # Data filtering parameters
+        # Date range and CSV info
         self.start_year = None
         self.end_year = None
         self.csvdata = None
         self.file = ""
 
-        # Columns and data lists
+        # Price/date series
         self.columns_present = []
         self.dates = []
         self.opens = []
@@ -117,11 +174,11 @@ class RecieveData(QObject):
         self.highs = []
         self.lows = []
 
-        # Dictionary to hold raw settings
+        # Raw settings payloads
         self.settings = {}
         self.base_settings = []
 
-        # Individual typed variables for calculations
+        # Default strategy parameters (overwritten once settings arrive)
         self.rsi_overbought = 70
         self.rsi_oversold = 30
         self.rsi_period = 14
@@ -133,8 +190,13 @@ class RecieveData(QObject):
         self.atr_cooldown = 2
 
     def ready(self):
-        print([self.settings_present, self.years_present, self.file_present, self.base_settings_present])
-        return all([self.settings_present, self.years_present, self.file_present, self.base_settings_present])
+        # Only ready once file, years, indicator settings, and base settings are all in
+        return all([
+            self.settings_present,
+            self.years_present,
+            self.file_present,
+            self.base_settings_present,
+        ])
 
     def recieve_years(self, years: list):
         self.start_year = years[0]
@@ -154,6 +216,7 @@ class RecieveData(QObject):
     def recieve_settings(self, settings: dict):
         self.settings = settings
 
+        # Pull typed values out of the settings dict with sensible defaults
         self.rsi_overbought = int(self.settings.get("rsi_overbought", 70))
         self.rsi_oversold = int(self.settings.get("rsi_oversold", 30))
         self.rsi_period = int(self.settings.get("rsi_period", 14))
@@ -185,9 +248,8 @@ class RecieveData(QObject):
             self.ready_to_backtest.emit()
 
 
-class BacktestRun(QObject):  # Inherits from QObject
+class BacktestRun(QObject):
 
-    # Define signal at class level
     results_ready = Signal(list)
     ready_to_results = Signal()
 
@@ -197,10 +259,14 @@ class BacktestRun(QObject):  # Inherits from QObject
         self.CSV = None
 
     def calculate_signals(self):
+        # Load and validate the CSV for the chosen year window first
         self.CSV = ProcessCSV(self.logic.file)
-        self.CSV.validate_csv()
-        self.CSV.load_price_data(self.logic.start_year, self.logic.end_year)
+        if not self.CSV.fatalerror:
+            self.CSV.load_price_data(self.logic.start_year, self.logic.end_year)
+        else:
+            raise(ValueError, "fatal error in the CSV")
 
+        # Generate signals for all three strategies
         self.Signals = IndicatorCalculator(
             self.CSV.closes, self.CSV.dates, self.CSV.lows, self.CSV.highs,
             self.logic.rsi_overbought, self.logic.rsi_oversold, self.logic.rsi_period,
@@ -212,28 +278,84 @@ class BacktestRun(QObject):  # Inherits from QObject
         self.rsi_signals = self.Signals.RSI_signals()
         self.atr_signals = self.Signals.ATR_signals()
 
+
+    def _format_profit(self, profit):
+        val = float(profit)
+        sign = "-" if val < 0 else ""
+        return f"{sign}£{abs(val):.2f}"
+
+    # create the label for each line on the graph
+    def _format_label(self, name, portfolio, risk_pct): 
+        profit_str = self._format_profit(getattr(portfolio, "profit", 0.0))
+        end_year = int(self.logic.end_year) + 1
+        return f"{name} | Risk = {risk_pct}% | Profit = {profit_str} | {self.logic.start_year}→{end_year}"
+
+    #runs the portfolio calculation given the signals for each algorithm
     def run_portfolio(self):
         self.calculate_signals()
 
-        self.SMA_portfolio = Portfolio(self.CSV.opens, self.logic.base_settings[2] / 100, self.logic.base_settings[1], 0.001, self.logic.base_settings[0], self.sma_signals, 1)
-        self.RSI_portfolio = Portfolio(self.CSV.opens, self.logic.base_settings[2] / 100, self.logic.base_settings[1], 0.001, self.logic.base_settings[0], self.rsi_signals, int(self.logic.rsi_period))
-        self.ATR_portfolio = Portfolio(self.CSV.opens, self.logic.base_settings[2] / 100, self.logic.base_settings[1], 0.001, self.logic.base_settings[0], self.atr_signals, int(self.logic.atr_period))
+        starting_cash = float(self.logic.base_settings[0])
+        fees = float(self.logic.base_settings[1])
+        risk_pct = float(self.logic.base_settings[2])
+        risk_decimal = risk_pct / 100.0
 
+        # Run portfolio simulation for each strategy
+        self.SMA_portfolio = Portfolio(
+            self.CSV.opens, risk_decimal, fees, 0.001, starting_cash, self.sma_signals, 1
+        )
+        self.RSI_portfolio = Portfolio(
+            self.CSV.opens, risk_decimal, fees, 0.001, starting_cash, self.rsi_signals, int(self.logic.rsi_period)
+        )
+        self.ATR_portfolio = Portfolio(
+            self.CSV.opens, risk_decimal, fees, 0.001, starting_cash, self.atr_signals, int(self.logic.atr_period)
+        )
+
+        # Quick debug prints to check series lengths line up as expected
         print("SMA portfolio length:", len(self.SMA_portfolio.portfolio))
         print("RSI portfolio length:", len(self.RSI_portfolio.portfolio))
         print("ATR portfolio length:", len(self.ATR_portfolio.portfolio))
         print("CSV dates length:", len(self.CSV.dates))
         print(self.logic.atr_period, self.logic.rsi_period)
 
-        SMA_plot = PlotData(self.CSV.dates, 1, self.SMA_portfolio.portfolio)
-        RSI_plot = PlotData(self.CSV.dates, int(self.logic.rsi_period) + 3, self.RSI_portfolio.portfolio)
-        ATR_plot = PlotData(self.CSV.dates, int(self.logic.atr_period), self.ATR_portfolio.portfolio)
+        # Build calendar-aligned x/y series for each strategy, send 
+        SMA_plot = PlotData(self.CSV.dates, 1, self.SMA_portfolio.portfolio,self.CSV.date_format)
+        RSI_plot = PlotData(self.CSV.dates, int(self.logic.rsi_period) + 3, self.RSI_portfolio.portfolio,self.CSV.date_format)
+        ATR_plot = PlotData(self.CSV.dates, int(self.logic.atr_period), self.ATR_portfolio.portfolio,self.CSV.date_format)
+
+        savings_series = PlotData.build_savings_series(
+            starting_cash, self.logic.start_year, self.logic.end_year, SMA_plot.calendar_dates
+        )
 
         plottting_data = [
-            {"x": SMA_plot.calendar_dates, "y": SMA_plot.portfolio_plot, "label": "SMA", "color": "#4CAF50"},
-            {"x": RSI_plot.calendar_dates, "y": RSI_plot.portfolio_plot, "label": "RSI", "color": "#AFAA4C"},
-            {"x": ATR_plot.calendar_dates, "y": ATR_plot.portfolio_plot, "label": "ATR", "color": "#494394"}
+            {
+                "x": SMA_plot.calendar_dates,
+                "y": SMA_plot.portfolio_plot,
+                "label": self._format_label("SMA", self.SMA_portfolio, risk_pct),
+                "color": "#4CAF50",
+                "tick_indices": SMA_plot.year_tick_indices,
+            },
+            {
+                "x": RSI_plot.calendar_dates,
+                "y": RSI_plot.portfolio_plot,
+                "label": self._format_label("RSI", self.RSI_portfolio, risk_pct),
+                "color": "#AFAA4C",
+                "tick_indices": RSI_plot.year_tick_indices,
+            },
+            {
+                "x": ATR_plot.calendar_dates,
+                "y": ATR_plot.portfolio_plot,
+                "label": self._format_label("ATR", self.ATR_portfolio, risk_pct),
+                "color": "#494394",
+                "tick_indices": ATR_plot.year_tick_indices,
+            },
+            {
+                "x": savings_series["x"],
+                "y": savings_series["y"],
+                "label": savings_series["label"],
+                "color": "#888888",
+            },
         ]
 
+        # Unlock the results button and push the plotted series to the results screen
         self.ready_to_results.emit()
         self.results_ready.emit(plottting_data)

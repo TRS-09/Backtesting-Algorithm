@@ -8,7 +8,7 @@ from GUI.settings import SettingsScreen
 from GUI.upload_file import loadCSV
 from GUI.info import InfoScreen
 
-# Import your Logic handler
+# Import the Logic handler
 from Logic.resultsdata import RecieveData,BacktestRun
 
 app = QApplication(sys.argv)
