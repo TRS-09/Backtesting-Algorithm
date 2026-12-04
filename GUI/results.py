@@ -284,7 +284,6 @@ class Results(QWidget):
             # The checkbox can hide a supplied savings series.
             if is_savings_series and not include_savings:
                 continue
-
             if label:
                 has_any_label = True
 
