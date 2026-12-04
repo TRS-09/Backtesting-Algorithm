@@ -1,16 +1,18 @@
 # Simulate trades from signals and return ending cash, curve, and profit.
 class Portfolio:
     def __init__(self, opens, risk_percentage, starting_cash, slippage, fees,signals,offset):
+        # Save the run inputs, then calculate and store the value curve, profit, and ending balance.
         self.opens = opens
-        self.risk_percentage = risk_percentage
+        self.risk_percentage = risk_percentage #expected to be in 0.05 form
         self.starting_cash = starting_cash
         self.slippage = slippage
-        self.fees = fees
+        self.fees = fees #boolean
         # Run the simulation on creation and store the results
         self.portfolio , self.profit, self.end_cash = self.calculate_portfolio(signals, risk_percentage, starting_cash, opens, offset, slippage, fees)
 
     # Walk through the signals, trade at each open price, and track account value.
     def calculate_portfolio(self,signals, risk_percentage, starting_cash, opens, offset, slippage, fees_bool):
+        # opens and signals are parallel daily data; offset aligns the first signal with its price.
         portfolio = []
         shares_holding = 0
         cash = starting_cash

@@ -3,6 +3,7 @@ from calculate_signals import IndicatorCalculator
 
 # Choose RSI thresholds manually, reuse the previous pair, or brute-force a new pair.
 def best_RSI_range(risk_percentage,starting_cash,opens,slippage,fees,prev_overbuy,prev_oversell,ind,period,closes,dates,minimum_days,lows,highs):
+    # Use the selected method to set thresholds on ind, then return the chosen pair.
     choose_RSI_range = ""
     while choose_RSI_range not in ["1","2","3"]:
         choose_RSI_range = input("Do you wish to use your own RSI range, previous, or find a new one? (1,2,3) ")
@@ -22,6 +23,7 @@ def best_RSI_range(risk_percentage,starting_cash,opens,slippage,fees,prev_overbu
 
 
     if choose_RSI_range == "3":
+        # Test threshold pairs on a coarse grid and retain the highest portfolio profit.
         highest = 0
         # Search a coarse grid of RSI thresholds and keep the most profitable pair.
         for i in range(1, 10):

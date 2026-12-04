@@ -7,18 +7,22 @@ from csv_processing import ProcessCSV  # change 'csv_loader' to your file name (
 
 class TestProcessCSVValidation(unittest.TestCase):
     def setUp(self):
+        # Give each test an isolated temporary folder for its CSV fixture.
         self.tmp_dir = tempfile.TemporaryDirectory()
         self.base_path = Path(self.tmp_dir.name)
 
     def tearDown(self):
+        # Remove the temporary folder created by setUp.
         self.tmp_dir.cleanup()
 
     def write_csv(self, name: str, content: str) -> Path:
+        # Write a fixture file and return its path for ProcessCSV to load.
         path = self.base_path / name
         path.write_text(content.strip() + "\n", encoding="utf-8")
         return path
 
     def test_valid_ascending_iso_dates(self):
+        # Check that ISO dates in ascending order locate all five required columns.
         csv_file = self.write_csv(
             "valid_asc.csv",
             """
@@ -37,6 +41,7 @@ class TestProcessCSVValidation(unittest.TestCase):
         )
 
     def test_valid_descending_slash_dates(self):
+        # Check that descending day/month/year dates are accepted and detected.
         rows = ["Date,Open,High,Low,Close"]
         for day in range(25, 0, -1):
             rows.append(f"{day:02d}/03/2024,50.0,52.0,49.0,51.0")
@@ -47,6 +52,7 @@ class TestProcessCSVValidation(unittest.TestCase):
         self.assertIs(proc.descendingcsv, True)
 
     def test_reordered_and_aliased_columns(self):
+        # Check that alternate headers and a nonstandard column order are recognized.
         csv_file = self.write_csv(
             "aliases.csv",
             """
@@ -63,6 +69,7 @@ class TestProcessCSVValidation(unittest.TestCase):
         self.assertEqual(proc.closes_loc, 1)
 
     def test_missing_column_raises(self):
+        # Check that validation rejects a CSV without the required Close column.
         csv_file = self.write_csv(
             "missing_close.csv",
             """
@@ -74,6 +81,7 @@ class TestProcessCSVValidation(unittest.TestCase):
             ProcessCSV(csv_file)
 
     def test_no_day_over_13_hits_eof_value_error(self):
+        # Check the current error path when date-format detection finds no unambiguous day.
         csv_file = self.write_csv(
             "small_days.csv",
             """
@@ -86,6 +94,7 @@ class TestProcessCSVValidation(unittest.TestCase):
             ProcessCSV(csv_file)
 
     def test_short_csv_fewer_than_10_rows_unbound_error(self):
+        # Check the current short-file error path during date-order detection.
         csv_file = self.write_csv(
             "short.csv",
             """

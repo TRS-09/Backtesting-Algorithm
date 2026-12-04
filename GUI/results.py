@@ -17,6 +17,7 @@ class Results(QWidget):
     def __init__(self):
         super().__init__()
 
+        # Assemble the results screen from its graph, text, and navigation widgets.
         # Main layout setup
         main = QVBoxLayout()
         main.setSpacing(25)
@@ -69,6 +70,7 @@ class Results(QWidget):
     # ------------------------------------------------------------
 
     def build_back_button(self):
+        # Return a button wired to the home-screen navigation signal.
         btn = QPushButton("← Back")
         btn.setFixedWidth(100)
         btn.setStyleSheet("""
@@ -87,6 +89,7 @@ class Results(QWidget):
         return btn
 
     def build_title(self):
+        # Return the centered page title.
         label = QLabel("Results")
         label.setStyleSheet("color: white;")
         label.setFont(QFont("Arial", 28, QFont.Bold))
@@ -94,12 +97,14 @@ class Results(QWidget):
         return label
 
     def build_divider(self):
+        # Return a horizontal separator for the page layout.
         line = QFrame()
         line.setFrameShape(QFrame.HLine)
         line.setStyleSheet("color: grey;")
         return line
 
     def build_graph_panel(self):
+        # Create the Matplotlib figure, axes, and Qt canvas used by update_graph.
         layout = QVBoxLayout()
 
         header = QLabel("📈 Matplotlib Graph")
@@ -133,6 +138,7 @@ class Results(QWidget):
         return widget
 
     def build_text_panel(self):
+        # Create the read-only text area for result details.
         layout = QVBoxLayout()
 
         header = QLabel("📋 Output Details")
@@ -161,6 +167,7 @@ class Results(QWidget):
         return widget
 
     def build_save_button(self):
+        # Return the styled Save Results button.
         btn = QPushButton("Save Results")
         btn.setStyleSheet("""
             QPushButton {
@@ -181,12 +188,14 @@ class Results(QWidget):
     # Graph Plotting Helper
     # ------------------------------------------------------------
     def _clean_y_values(self, y_vals):
+        # y_vals comes from one plotted series; None marks dates before that strategy starts.
         # Swap None padding with NaN so matplotlib skips unstarted days cleanly
         if not y_vals:
             return []
         return [float("nan") if v is None else float(v) for v in y_vals]
 
     def _find_starting_cash(self, series_list):
+        # Search the strategy series for its first plotted balance to seed the fallback.
         # Grab the first valid numerical balance across the strategy series
         for series in series_list:
             for val in series.get("y") or []:
@@ -195,6 +204,7 @@ class Results(QWidget):
         return None
 
     def _plot_savings_benchmark(self, ref_x, x_to_idx, starting_cash, rate=0.05):
+        # ref_x and x_to_idx come from update_graph; starting_cash comes from a strategy y list.
         # Plot a compound savings benchmark across the visible calendar range
         if not ref_x or starting_cash is None:
             return
@@ -244,43 +254,68 @@ class Results(QWidget):
         )
 
     def update_graph(self, series_list, title="Portfolio Performance", include_savings=True):
+        # series_list comes from BacktestRun.results_ready: one dict per strategy and one for savings.
+        # Each dict contains matching x/y lists, plus an optional label, color, and tick_indices.
         self.ax.clear()
 
         if not series_list:
             self.canvas.draw()
             return
 
-        # Use the longest x series (full calendar dates) as the reference axis
+        # Strategy x values are calendar-date strings; the longest list is the full date axis.
         ref_series = max(series_list, key=lambda s: len(s.get("x") or []))
         ref_x = ref_series.get("x") or []
+        # Convert a date string to its position on the graph's shared x axis.
         x_to_idx = {dt: idx for idx, dt in enumerate(ref_x)}
 
+        # Used to decide whether to show a legend and whether savings needs a fallback line.
         has_any_label = False
+        plotted_savings = False
 
         for series in series_list:
+            # raw_x and y are paired values from this strategy/savings dict.
             raw_x = series.get("x") or []
+            # Replace None padding with NaN so Matplotlib leaves those gaps empty.
             clean_y = self._clean_y_values(series.get("y"))
             label = series.get("label", "")
             color = series.get("color", None)
+            is_savings_series = "Savings Account" in label
 
-            # Skip a pre-built savings dict if we draw the benchmark directly here
-            if "Savings Account" in label and include_savings:
+            # The checkbox can hide a supplied savings series.
+            if is_savings_series and not include_savings:
                 continue
 
             if label:
                 has_any_label = True
 
-            # Map date strings onto reference calendar indices so every curve lines up
-            mapped_x = [x_to_idx[dt] for dt in raw_x if dt in x_to_idx]
-            mapped_y = [
-                clean_y[i] for i, dt in enumerate(raw_x)
-                if dt in x_to_idx and i < len(clean_y)
-            ]
+            # Convert each x value to a shared-axis index, keeping its y value paired with it.
+            # Strategies supply dates; the prepared savings series supplies integer indices.
+            mapped_x = []
+            mapped_y = []
+            for x_value, y_value in zip(raw_x, clean_y):
+                if is_savings_series and isinstance(x_value, int):
+                    if 0 <= x_value < len(ref_x):
+                        mapped_x.append(x_value)
+                        mapped_y.append(y_value)
+                elif x_value in x_to_idx:
+                    mapped_x.append(x_to_idx[x_value])
+                    mapped_y.append(y_value)
 
             if mapped_x and mapped_y:
-                self.ax.plot(mapped_x, mapped_y, label=label, color=color, linewidth=2)
+                # Plot the aligned points; the dashed style identifies the savings benchmark.
+                self.ax.plot(
+                    mapped_x,
+                    mapped_y,
+                    label=label,
+                    color=color,
+                    linewidth=2,
+                    linestyle="--" if is_savings_series else "-",
+                )
+                if is_savings_series:
+                    plotted_savings = True
 
-        if include_savings:
+        # Older callers may omit a prepared savings dict; build a fallback in that case.
+        if include_savings and not plotted_savings:
             starting_cash = self._find_starting_cash(series_list)
             self._plot_savings_benchmark(ref_x, x_to_idx, starting_cash, rate=0.05)
             has_any_label = True
@@ -289,12 +324,13 @@ class Results(QWidget):
         self.ax.set_xlabel("YEAR", color='#d0d0d0', fontsize=10)
         self.ax.set_ylabel("PORTFOLIO (£)", color='#d0d0d0', fontsize=10)
 
-        # Apply year ticks once from the first series that provides them
+        # tick_indices comes from PlotData and marks where each calendar year starts.
         tick_indices = next(
             (s.get("tick_indices") for s in series_list if s.get("tick_indices")),
             None,
         )
         if tick_indices and ref_x:
+            # Show year labels at those positions instead of every date.
             valid_ticks = [i for i in tick_indices if 0 <= i < len(ref_x)]
             self.ax.set_xticks(valid_ticks)
             self.ax.set_xticklabels([str(ref_x[i])[:4] for i in valid_ticks])

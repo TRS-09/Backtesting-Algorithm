@@ -6,6 +6,7 @@ class IndicatorCalculator:
         self,closes,dates,lows,highs,rsi_overbought=70,rsi_oversold=30,rsi_period=14,sma_fast=10,sma_slow=30,
         sma_min_days=14,atr_period=14,atr_multiplier=1.5,atr_cooldown=2
     ):
+        # Store CSV price data and the thresholds/lookbacks used by each strategy.
         self.closes = closes
         self.dates = dates
         self.highs = highs
@@ -27,8 +28,10 @@ class IndicatorCalculator:
         self.atr_cooldown = atr_cooldown
 
     def moving_average(self):
+        # Return one BUY/SELL/HOLD signal per close, using fast and slow close averages.
         closes = self.closes
 
+        # Track the last trade direction and the remaining cooldown days.
         prev_signal = "HOLD"
         MA_signals = []
         days_to_wait = 0
@@ -38,6 +41,7 @@ class IndicatorCalculator:
             MA_signals.append("HOLD")
 
         for i in range(self.sma_slow, len(closes)):
+            # Both averages use closes before index i; their crossover determines the signal.
             slow_avg = sum(closes[i - self.sma_slow : i]) / self.sma_slow
             fast_avg = sum(closes[i - self.sma_fast : i]) / self.sma_fast
 
@@ -64,6 +68,7 @@ class IndicatorCalculator:
         return MA_signals
 
     def calculate_RSI(self):
+        # Build RSI values from close-to-close gains and losses; the first period seeds averages.
         closes = self.closes
         period = self.rsi_period
 
@@ -71,6 +76,7 @@ class IndicatorCalculator:
         if len(closes) < period + 1:
             return []
 
+        # Average gains/losses are smoothed as each new close is processed.
         total_gains = 0.0
         total_losses = 0.0
 
@@ -101,6 +107,7 @@ class IndicatorCalculator:
         return RSI_list
 
     def RSI_signals(self):
+        # Convert RSI threshold crossings into trade signals, respecting the configured cooldown.
         RSI_list = self.calculate_RSI()
         minimum_days = self.sma_min_days
         overbuy = self.rsi_overbought
@@ -111,6 +118,7 @@ class IndicatorCalculator:
         if not RSI_list:
             return signals
 
+        # prev lets the loop detect crossing back through an oversold/overbought threshold.
         prev = RSI_list[0]
         days_to_wait = 0
 
@@ -139,6 +147,7 @@ class IndicatorCalculator:
 
     def calculate_ATR(self):
         """function to calculate raw ATR values."""
+        # Use each day's high/low and the prior close to capture gaps in True Range.
         highs = self.highs
         lows = self.lows
         closes = self.closes
@@ -177,6 +186,7 @@ class IndicatorCalculator:
 
     def ATR_signals(self):
         """Generates BUY/SELL/HOLD signals using an ATR Volatility Breakout model."""
+        # Compare each close with bands around the previous close, scaled by ATR.
         atr_values = self.calculate_ATR()
         closes = self.closes
         period = self.atr_period
@@ -196,6 +206,7 @@ class IndicatorCalculator:
         days_to_wait = 0
 
         for k, atr in enumerate(atr_values):
+            # ATR starts after its lookback, so k is shifted to the matching close index.
             i = period + k
             curr_close = closes[i]
             prev_close = closes[i - 1]

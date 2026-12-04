@@ -4,6 +4,7 @@ import copy
 
 class PlotData:
     def __init__(self,dates,delay,portfolio_values):
+        # Prepare a full calendar x-axis and align the strategy's portfolio values to it.
         self.calendar_dates = self.plotting_dates(dates)
         self.dates = dates
         self.delay = delay

@@ -13,6 +13,7 @@ from Logic.portfolio import Portfolio
 # Fills in non-trading days (like weekends) so line plots don't jump awkwardly across gaps
 class PlotData:
     def __init__(self, dates, delay, portfolio_values, format):
+        # Store trading data, then derive calendar-aligned x/y values and year tick positions.
         self.dates = list(dates) if dates else []
         self.format = format
         self.portfolio_values = list(portfolio_values) if portfolio_values else []
@@ -25,6 +26,7 @@ class PlotData:
         self.year_tick_indices = self.build_year_tick_indices(self.calendar_dates)
 
     def plotting_dates(self, dates):
+        # Expand the CSV trading dates with calendar dates for weekends and other market closures.
         # Expects trading dates in YYYY-MM-DD format, ascending
         if not dates:
             return []
@@ -50,6 +52,7 @@ class PlotData:
         return dates_plt
 
     def graph_plot_values(self, dates, portfolio_values, delay):
+        # Align the portfolio values with calendar_dates, carrying balances over closed days.
         # Line up the start of the plotted series with where the strategy actually starts
         if not self.calendar_dates or not dates or not portfolio_values:
             return []
@@ -76,6 +79,7 @@ class PlotData:
         return new_portfolio_values
 
     def find_offset(self, plting_dates, dates, delay):
+        # Return the calendar index of the first trading date represented by the portfolio.
         # Find where the trading day at `delay` lands in the full calendar date list
         if not dates or not plting_dates:
             return 0
@@ -90,6 +94,7 @@ class PlotData:
         return 0
 
     def build_year_tick_indices(self, calendar_dates):
+        # Return calendar-list positions where the displayed year changes.
         # Grab the index each time the year changes so x-axis ticks stay readable
         if not calendar_dates:
             return []
@@ -109,32 +114,29 @@ class PlotData:
 
         return tick_indices
 
-    @staticmethod
-    def build_savings_series(starting_cash, start_year, end_year, calendar_dates, rate=0.05):
-        # Benchmark curve assuming a fixed annual savings rate (default 5% AER)
-        if not calendar_dates:
-            return {"x": [], "y": [], "label": f"Savings Account ({int(rate * 100)}% AER)"}
+    def build_savings_series(self, starting_cash, start_year, end_year, calendar_dates, rate=0.05):
+        # Build benchmark points at year ticks; x_values are calendar indices and y_values are balances.
+        x_values = [0]
+        y_values = [starting_cash]  
+        print("starting cash: ",starting_cash)
 
-        cash = float(starting_cash)
-        start_y = int(start_year)
-        end_y = int(end_year)
+        for i in range(len(self.year_tick_indices)-1):
+            initial_tick = datetime.strptime(calendar_dates[self.year_tick_indices[i]], self.format).date()
+            next_tick = datetime.strptime(calendar_dates[self.year_tick_indices[i+1]], self.format).date() 
 
-        # Build year-by-year points aligned with calendar_dates where possible
-        x_values = [calendar_dates[0]]
-        y_values = [cash]
+            print(calendar_dates[self.year_tick_indices[i]],calendar_dates[self.year_tick_indices[i+1]])
 
-        current_val = cash
-        for year in range(start_y + 1, end_y + 2):
-            current_val = current_val * (1.0 + rate)
-            milestone_date = f"{year}-01-01"
-            if milestone_date in calendar_dates and milestone_date not in x_values:
-                x_values.append(milestone_date)
-                y_values.append(current_val)
+            # Compound by the actual elapsed days between consecutive calendar ticks.
+            gap = (next_tick-initial_tick).days
+            print("gap: ",gap)
 
-        if calendar_dates[-1] not in x_values:
-            x_values.append(calendar_dates[-1])
-            y_values.append(current_val)
+            x_values.append(self.year_tick_indices[i+1])
+            y_values.append(y_values[i] * ((rate+1)**(gap/365)))
 
+        print("savings series y values: ",y_values)
+
+
+        
         return {
             "x": x_values,
             "y": y_values,
@@ -199,6 +201,7 @@ class RecieveData(QObject):
         ])
 
     def recieve_years(self, years: list):
+        # Store the [start_year, end_year] pair sent by the upload screen.
         self.start_year = years[0]
         self.end_year = years[1]
         print("Start/End years recorded", self.start_year, self.end_year, "(resultsdata.py)")
@@ -207,6 +210,7 @@ class RecieveData(QObject):
             self.ready_to_backtest.emit()
 
     def receive_file(self, input_file: str):
+        # Store the selected CSV path from the upload screen.
         self.file = input_file
         self.file_present = True
         print("File Recorded", self.file, "(resultsdata.py)")
@@ -214,6 +218,7 @@ class RecieveData(QObject):
             self.ready_to_backtest.emit()
 
     def recieve_settings(self, settings: dict):
+        # Store GUI dropdown values and convert them to the numeric types used by indicators.
         self.settings = settings
 
         # Pull typed values out of the settings dict with sensible defaults
@@ -235,12 +240,14 @@ class RecieveData(QObject):
             self.ready_to_backtest.emit()
 
     def recieve_columns(self, columns_present: list):
+        # Store the detected CSV columns sent after validation.
         self.columns_present = columns_present
         print("Recieved columns:", self.columns_present, "(resultsdata.py)")
         if self.ready():
             self.ready_to_backtest.emit()
 
     def recieve_base_settings(self, base_settings: list):
+        # Store the home screen's [fees_enabled, starting_cash, risk_percent] values.
         self.base_settings = base_settings
         self.base_settings_present = True
         print("Recieved base settings: ", self.base_settings, "(resultsdata.py)")
@@ -255,10 +262,12 @@ class BacktestRun(QObject):
 
     def __init__(self, logic_handler):
         super().__init__()
+        # Keep the input-state object; calculate_signals fills CSV and strategy data for a run.
         self.logic = logic_handler
         self.CSV = None
 
     def calculate_signals(self):
+        # Load the selected CSV window, then calculate SMA, RSI, and ATR signal lists.
         # Load and validate the CSV for the chosen year window first
         self.CSV = ProcessCSV(self.logic.file)
         if not self.CSV.fatalerror:
@@ -280,34 +289,42 @@ class BacktestRun(QObject):
 
 
     def _format_profit(self, profit):
+        # Format a numeric profit as a pound amount while keeping the minus sign outside £.
         val = float(profit)
         sign = "-" if val < 0 else ""
         return f"{sign}£{abs(val):.2f}"
 
     # create the label for each line on the graph
-    def _format_label(self, name, portfolio, risk_pct): 
+    def _format_label(self, name, portfolio, risk_pct):
+        # Combine the strategy name, risk, portfolio profit, and selected year window.
         profit_str = self._format_profit(getattr(portfolio, "profit", 0.0))
         end_year = int(self.logic.end_year) + 1
         return f"{name} | Risk = {risk_pct}% | Profit = {profit_str} | {self.logic.start_year}→{end_year}"
 
-    #runs the portfolio calculation given the signals for each algorithm
+    # runs the portfolio calculation given the signals for each algorithm
     def run_portfolio(self):
+        # Simulate each strategy, prepare graph series, then emit results to the GUI.
+        slippage = 0.001
         self.calculate_signals()
 
-        starting_cash = float(self.logic.base_settings[0])
-        fees = float(self.logic.base_settings[1])
+        # base_settings comes from HomeScreen as [fees_enabled, starting_cash, risk_percent].
+        starting_cash = float(self.logic.base_settings[1])
+        fees = self.logic.base_settings[0]
         risk_pct = float(self.logic.base_settings[2])
+        # Portfolio expects risk as a fraction (for example, 10% becomes 0.10).
         risk_decimal = risk_pct / 100.0
+
+        print("risk percentage: ",risk_decimal)
 
         # Run portfolio simulation for each strategy
         self.SMA_portfolio = Portfolio(
-            self.CSV.opens, risk_decimal, fees, 0.001, starting_cash, self.sma_signals, 1
+            self.CSV.opens, risk_decimal, starting_cash,slippage , fees,self.sma_signals, 1
         )
         self.RSI_portfolio = Portfolio(
-            self.CSV.opens, risk_decimal, fees, 0.001, starting_cash, self.rsi_signals, int(self.logic.rsi_period)
+            self.CSV.opens, risk_decimal, starting_cash,slippage , fees, self.rsi_signals, int(self.logic.rsi_period)
         )
         self.ATR_portfolio = Portfolio(
-            self.CSV.opens, risk_decimal, fees, 0.001, starting_cash, self.atr_signals, int(self.logic.atr_period)
+            self.CSV.opens, risk_decimal, starting_cash,slippage , fees, self.atr_signals, int(self.logic.atr_period)
         )
 
         # Quick debug prints to check series lengths line up as expected
@@ -317,12 +334,12 @@ class BacktestRun(QObject):
         print("CSV dates length:", len(self.CSV.dates))
         print(self.logic.atr_period, self.logic.rsi_period)
 
-        # Build calendar-aligned x/y series for each strategy, send 
-        SMA_plot = PlotData(self.CSV.dates, 1, self.SMA_portfolio.portfolio,self.CSV.date_format)
-        RSI_plot = PlotData(self.CSV.dates, int(self.logic.rsi_period) + 3, self.RSI_portfolio.portfolio,self.CSV.date_format)
-        ATR_plot = PlotData(self.CSV.dates, int(self.logic.atr_period), self.ATR_portfolio.portfolio,self.CSV.date_format)
+        # Each PlotData object holds a strategy's calendar x-axis and aligned portfolio y-values.
+        SMA_plot = PlotData(self.CSV.dates, 1, self.SMA_portfolio.portfolio, self.CSV.date_format)
+        RSI_plot = PlotData(self.CSV.dates, int(self.logic.rsi_period) + 3, self.RSI_portfolio.portfolio, self.CSV.date_format)
+        ATR_plot = PlotData(self.CSV.dates, int(self.logic.atr_period), self.ATR_portfolio.portfolio, self.CSV.date_format)
 
-        savings_series = PlotData.build_savings_series(
+        savings_series = SMA_plot.build_savings_series(
             starting_cash, self.logic.start_year, self.logic.end_year, SMA_plot.calendar_dates
         )
 
@@ -355,7 +372,8 @@ class BacktestRun(QObject):
                 "color": "#888888",
             },
         ]
-
+        print(RSI_plot.portfolio_plot)
+        print(savings_series["y"])
         # Unlock the results button and push the plotted series to the results screen
         self.ready_to_results.emit()
         self.results_ready.emit(plottting_data)

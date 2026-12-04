@@ -60,6 +60,7 @@ home.base_settings.connect(logic_handler.recieve_base_settings)
 logic_handler.ready_to_backtest.connect(home.set_backtest_button_green)
 
 def run_portfolio_if_ready():
+    # Start a backtest only after RecieveData has all required inputs from the screens.
     if logic_handler.ready():   
         Backtest1.run_portfolio()
     else:
@@ -69,7 +70,7 @@ Backtest1 = BacktestRun(logic_handler)
 home.run_backtest.connect(run_portfolio_if_ready)
 
 #send the results to the results graph screen
-Backtest1.results_ready.connect(results.update_graph)
+Backtest1.results_ready.connect(results.update_graph) #emits plotting_data, a list containing all the x,y values to plot onto the graph. [{RSI dict},{SMA dict}...]
 Backtest1.ready_to_results.connect(home.set_results_button_green)
 
 stack.show()

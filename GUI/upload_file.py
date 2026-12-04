@@ -26,6 +26,7 @@ class loadCSV(QWidget):
     def __init__(self):
         super().__init__()
 
+        # Set up file-selection state and assemble the upload screen.
         # State variables
         self.file_path = None
         self.CSV = None
@@ -90,6 +91,7 @@ class loadCSV(QWidget):
     # ------------------------------------------------------------
 
     def build_back_button(self):
+        # Return a button wired to the home-screen navigation signal.
         btn = QPushButton("← Back")
         btn.setFixedWidth(100)
         btn.setStyleSheet("""
@@ -108,6 +110,7 @@ class loadCSV(QWidget):
         return btn
 
     def build_title(self):
+        # Return the centered title for the upload screen.
         label = QLabel("Upload CSV")
         label.setStyleSheet("color:white;")
         label.setFont(QFont("Arial", 28, QFont.Bold))
@@ -115,12 +118,14 @@ class loadCSV(QWidget):
         return label
 
     def build_divider(self):
+        # Return a horizontal separator for the screen layout.
         line = QFrame()
         line.setFrameShape(QFrame.HLine)
         line.setStyleSheet("color:grey;")
         return line
 
     def build_dragndrop(self):
+        # Return the label that acts as the visual drag-and-drop target.
         self.dragndrop = QLabel("Drag & Drop")
         self.dragndrop.setAlignment(Qt.AlignCenter)
         self.dragndrop.setStyleSheet("""
@@ -134,6 +139,7 @@ class loadCSV(QWidget):
         return self.dragndrop
 
     def build_browse_button(self):
+        # Return a button that opens the CSV file picker.
         btn = QPushButton("Browse files")
         btn.setStyleSheet("""
             QPushButton {
@@ -151,6 +157,7 @@ class loadCSV(QWidget):
         return btn
 
     def build_file_panel(self):
+        # Build the panel that displays the selected file path.
         layout = QVBoxLayout()
 
         title = QLabel("📄 File Selected")
@@ -173,6 +180,7 @@ class loadCSV(QWidget):
         return widget
 
     def build_columns_panel(self):
+        # Build the panel that displays the detected CSV column order.
         layout = QVBoxLayout()
 
         title = QLabel("🧩 Columns Detected")
@@ -195,6 +203,7 @@ class loadCSV(QWidget):
         return widget
 
     def build_validate_button(self):
+        # Return the button that validates the selected CSV.
         btn = QPushButton("Validate")
         btn.setStyleSheet("""
             QPushButton {
@@ -213,6 +222,7 @@ class loadCSV(QWidget):
         return btn
 
     def build_switch_button(self):
+        # Return the button that navigates from upload to strategy settings.
         self.btn = QPushButton("Settings")
         self.btn.setStyleSheet("""
             QPushButton {
@@ -234,6 +244,7 @@ class loadCSV(QWidget):
     # ------------------------------------------------------------
 
     def open_file_dialog(self):
+        # Open the picker, then store and inspect the chosen file path.
         path, _ = QFileDialog.getOpenFileName(
             self, "Select File", "", "CSV Files (*.csv)"
         )
@@ -247,6 +258,7 @@ class loadCSV(QWidget):
         self.build_year_dropdowns()
 
     def build_year_dropdowns(self):
+        # Rebuild start/end year controls using the selected CSV's available years.
         # Clear existing widgets before rebuilding
         while self.year_layout.count():
             item = self.year_layout.takeAt(0)
@@ -337,6 +349,7 @@ class loadCSV(QWidget):
         self.year_layout.addLayout(row)
 
     def update_end_dropdown(self):
+        # Keep end-year choices later than the currently selected start year.
         if not self.CSV:
             return
         min_year, max_year = self.CSV.year_range()
@@ -363,6 +376,7 @@ class loadCSV(QWidget):
         self.end_dropdown.blockSignals(False)
 
     def on_apply_years_clicked(self):
+        # Read both dropdowns and emit the chosen [start_year, end_year] pair.
         self.start = int(self.start_dropdown.currentText())
         self.end = int(self.end_dropdown.currentText())
 
@@ -374,6 +388,7 @@ class loadCSV(QWidget):
     # ------------------------------------------------------------
 
     def on_validate_clicked(self):
+        # Validate the selected file, then show its required columns in CSV order.
         if not self.file_path:
             print("No file selected")
             return
@@ -408,6 +423,7 @@ class loadCSV(QWidget):
     # ------------------------------------------------------------
 
     def dragEnterEvent(self, event):
+        # Accept URL drops and highlight the target while a file is over it.
         if event.mimeData().hasUrls():
             event.acceptProposedAction()
             self.dragndrop.setStyleSheet("""
@@ -421,6 +437,7 @@ class loadCSV(QWidget):
             """)
 
     def dragLeaveEvent(self, event):
+        # Restore the default target style when a dragged file leaves.
         self.dragndrop.setStyleSheet("""
             QLabel {
                 border: 3px dashed #888;
@@ -431,6 +448,7 @@ class loadCSV(QWidget):
         """)
 
     def dropEvent(self, event):
+        # Read the dropped path, reject non-CSV files, or load the CSV and its years.
         file_path = event.mimeData().urls()[0].toLocalFile()
 
         # Check if it is NOT a CSV file

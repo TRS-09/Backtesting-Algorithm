@@ -17,6 +17,7 @@ class HomeScreen(QWidget):
     def __init__(self):
         super().__init__()
 
+        # Assemble the home screen from its reusable layout and control builders.
         # Main layout setup
         layout = QVBoxLayout()
         layout.setSpacing(25)
@@ -53,6 +54,7 @@ class HomeScreen(QWidget):
     # ------------------------------------------------------------
 
     def build_title(self):
+        # Return the centered heading shown at the top of the home screen.
         title = QLabel("Stock Backtesting Tool")
         title.setStyleSheet("color: white;")
         title.setFont(QFont("Arial", 28, QFont.Bold))
@@ -60,18 +62,21 @@ class HomeScreen(QWidget):
         return title
 
     def build_divider(self):
+        # Return the horizontal line used to separate sections.
         line = QFrame()
         line.setFrameShape(QFrame.HLine)
         line.setStyleSheet("color: grey;")
         return line
 
     def build_welcome_text(self):
+        # Return the short instruction displayed below the title.
         welcometxt = QLabel("Welcome! Select an option below to set up your backtest.")
         welcometxt.setStyleSheet("color: #d0d0d0; font-size: 18px;")
         welcometxt.setAlignment(Qt.AlignCenter)
         return welcometxt
 
     def build_strategy_row(self):
+        # Build the strategy navigation row and connect its buttons to screen signals.
         row = QHBoxLayout()
         row.setSpacing(20)
 
@@ -118,6 +123,7 @@ class HomeScreen(QWidget):
         return row
 
     def build_csv_row(self):
+        # Build the CSV upload navigation row.
         row = QHBoxLayout()
         row.setSpacing(20)
 
@@ -146,6 +152,7 @@ class HomeScreen(QWidget):
         return row
 
     def build_results_row(self):
+        # Build the results navigation row; the button is enabled visually after a run.
         row = QHBoxLayout()
         row.setSpacing(20)
 
@@ -174,6 +181,7 @@ class HomeScreen(QWidget):
         return row
 
     def build_portfolio_box(self):
+        # Build account inputs for fees, starting cash, and risk per trade.
         frame = QFrame()
         frame.setObjectName("PortfolioFrame")
         frame.setStyleSheet("""
@@ -297,6 +305,7 @@ class HomeScreen(QWidget):
         return frame
 
     def build_backtest_row(self):
+        # Build the button that emits the request to start a backtest.
         row = QHBoxLayout()
         row.setAlignment(Qt.AlignCenter)
 
@@ -319,12 +328,14 @@ class HomeScreen(QWidget):
         return row
 
     def build_bottom_divider(self):
+        # Return the separator above the footer.
         line = QFrame()
         line.setFrameShape(QFrame.HLine)
         line.setStyleSheet("color: grey;")
         return line
 
     def build_version_text(self):
+        # Return the centered app version label.
         version = QLabel("Version 1.0 - Teo Smith")
         version.setStyleSheet("color: #888; font-size: 14px;")
         version.setAlignment(Qt.AlignCenter)
@@ -335,6 +346,7 @@ class HomeScreen(QWidget):
     # ------------------------------------------------------------
 
     def updatestrategyButtonColor(self, loaded: bool):
+        # Use the CSV-loaded flag to show whether strategy setup is available.
         if loaded:
             self.strategysettingsbtn.setStyleSheet("""
                 QPushButton {
@@ -365,10 +377,12 @@ class HomeScreen(QWidget):
             print("... CSV NOT LOADED")
 
     def base_settings_applied(self):
+        # Send [fees_enabled, starting_cash, risk_percent] from the home screen to the logic handler.
         self.base_settings_list = [self.fees_checkbox.isChecked(),int(self.cash_box.value()),int(self.risk_box.value())]
         self.base_settings.emit(self.base_settings_list)
 
     def set_backtest_button_green(self):
+        # Visually mark the backtest button ready after all required inputs arrive.
         self.backtest_btn.setStyleSheet("""
             QPushButton {
                 background-color: #3E6B43;
@@ -384,6 +398,7 @@ class HomeScreen(QWidget):
         """)
     
     def set_results_button_green(self):
+        # Visually mark the results button ready after a backtest completes.
         self.results_btn.setStyleSheet("""
             QPushButton {
                 background-color: #3E6B43;

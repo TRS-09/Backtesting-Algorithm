@@ -10,6 +10,7 @@ from datetime import datetime
 
 # Show available CSV files and return the user-selected path. ONLY FOR USE IN CONSOLE. DO NOT CALL IF USING GUI
 def file_find_select():
+    # Return the CSV path chosen from the files in the console tool's fixed folder.
 
     # Initialise lists for storing file names and paths
     file_name_lst = []
@@ -46,6 +47,7 @@ def file_find_select():
 class ProcessCSV:
 
     def __init__(self, file):
+        # Validate the file first so later methods know its column positions and date format.
 
         # Store the selected CSV file
         self.file = file
@@ -70,6 +72,7 @@ class ProcessCSV:
 
     # Return the minimum and maximum year available in the selected CSV.
     def year_range(self):
+        # Read the date column identified during validation and return its minimum/maximum year.
 
         max_year = 0
         min_year = 0
@@ -100,6 +103,7 @@ class ProcessCSV:
 
     # Load only the requested date window and save matching price data as instance attributes.
     def load_price_data(self, starting_year, ending_year):
+        # Fill the instance's date and OHLC lists with rows in the requested year window.
 
         # Reset the data lists before loading a new date range
         self.dates = []
@@ -184,6 +188,7 @@ class ProcessCSV:
     # Validate the csv, raising errors if invalid data is found
     # Call before doing anything else
     def validate_csv(self):
+        # Find required column indices, infer the date format/order, and return that metadata.
 
         # ----------------------------------------------------
         # LOAD CSV INFORMATION

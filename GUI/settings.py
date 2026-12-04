@@ -19,6 +19,7 @@ class SettingsScreen(QWidget):
   def __init__(self):
     super().__init__()
 
+    # Assemble the settings screen, with indicator cards in a scroll area.
     # Main outer layout
     layout = QVBoxLayout()
     layout.setSpacing(15)
@@ -99,6 +100,7 @@ class SettingsScreen(QWidget):
   # ------------------------------------------------------------
 
   def build_back_button(self):
+    # Return a button that emits the signal to return home.
     btn = QPushButton("← Back")
     btn.setFixedWidth(100)
     btn.setStyleSheet("""
@@ -117,6 +119,7 @@ class SettingsScreen(QWidget):
     return btn
 
   def build_title(self):
+    # Return the centered heading for this screen.
     label = QLabel("Strategy Settings")
     label.setStyleSheet("color: white;")
     label.setFont(QFont("Arial", 24, QFont.Bold))
@@ -124,12 +127,14 @@ class SettingsScreen(QWidget):
     return label
 
   def build_divider(self):
+    # Return a horizontal separator for the screen layout.
     line = QFrame()
     line.setFrameShape(QFrame.HLine)
     line.setStyleSheet("color: #444;")
     return line
 
   def get_combo_style(self):
+    # Provide the shared dark style used by each dropdown.
     return """
             QComboBox {
                 background-color: #2b2b2b;
@@ -158,6 +163,7 @@ class SettingsScreen(QWidget):
   # RSI Settings Box
   # -----------------------------
   def build_rsi_box(self):
+    # Build the RSI controls and store them on self for later collection.
     frame = QFrame()
     frame.setStyleSheet("""
             QFrame {
@@ -234,6 +240,7 @@ class SettingsScreen(QWidget):
   # EMA/SMA Settings Box
   # -----------------------------
   def build_ema_box(self):
+    # Build the fast, slow, and minimum-day SMA dropdowns.
     frame = QFrame()
     frame.setStyleSheet("""
             QFrame {
@@ -310,6 +317,7 @@ class SettingsScreen(QWidget):
   # ATR Settings Box
   # -----------------------------
   def build_atr_box(self):
+    # Build the ATR period, multiplier, and cooldown dropdowns.
     frame = QFrame()
     frame.setStyleSheet("""
             QFrame {
@@ -384,6 +392,7 @@ class SettingsScreen(QWidget):
     return frame
 
   def build_run_button(self):
+    # Return the button that submits the currently selected settings.
     run_btn = QPushButton("Apply Settings")
     run_btn.setStyleSheet("""
             QPushButton {
@@ -405,6 +414,7 @@ class SettingsScreen(QWidget):
   # Collect and Emit Settings
   # -----------------------------
   def emit_settings(self):
+    # Read dropdown text into a settings dict and send it to the logic handler.
     settings_data = {
         "rsi_overbought": self.rsi_over_box.currentText(),
         "rsi_oversold": self.rsi_oversold_box.currentText(),

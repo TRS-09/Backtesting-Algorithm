@@ -13,6 +13,7 @@ class InfoScreen(QWidget):
     def __init__(self):
         super().__init__()
 
+        # Build the scrollable indicator guide and its navigation header.
         # Main layout setup matching Results style
         main = QVBoxLayout()
         main.setSpacing(25)
@@ -120,6 +121,7 @@ class InfoScreen(QWidget):
     # ------------------------------------------------------------
 
     def build_back_button(self):
+        # Return a back button wired to the home-screen navigation signal.
         btn = QPushButton("← Back")
         btn.setFixedWidth(100)
         btn.setStyleSheet("""
@@ -138,6 +140,7 @@ class InfoScreen(QWidget):
         return btn
 
     def build_title(self):
+        # Return the centered title for the indicator guide.
         label = QLabel("Indicator Guide & Documentation")
         label.setStyleSheet("color: white;")
         label.setFont(QFont("Arial", 24, QFont.Bold))
@@ -145,12 +148,14 @@ class InfoScreen(QWidget):
         return label
 
     def build_divider(self):
+        # Return the horizontal separator used by the guide layout.
         line = QFrame()
         line.setFrameShape(QFrame.HLine)
         line.setStyleSheet("color: grey;")
         return line
 
     def build_indicator_card(self, title, description, pros, cons):
+        # Turn the supplied indicator text into one formatted information card.
         card = QFrame()
         card.setStyleSheet("""
             QFrame {

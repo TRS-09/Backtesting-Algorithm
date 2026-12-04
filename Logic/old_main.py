@@ -149,8 +149,10 @@ while end != "Y" :
 
     #display savings account at rate 5%
     def plot_savings(RSIplot):
+        # Use the current run's cash and years; place each balance on the RSI calendar axis.
         yvalues = [starting_cash]
         for i in range(1,((int(ending_year))-int(starting_year)+2)):
+            # Grow the previous year's balance by the benchmark's fixed 5% rate.
             yvalues.append(yvalues[i-1]*(1.05))
         xvalues = [f"{year}-01-01" for year in range(int(starting_year)+1,int(ending_year)+1)]
         # just add the first date in dates_dt, into xvalues. This is because the first date of dates_dt can change
