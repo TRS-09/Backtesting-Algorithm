@@ -7,6 +7,7 @@ class Portfolio:
         self.starting_cash = starting_cash
         self.slippage = slippage
         self.fees = fees #boolean
+        print(f"[DEBUG][portfolio] Starting simulation setup: prices={len(opens)}, signals={len(signals)}, offset={offset}, starting_cash={starting_cash}, risk_fraction={risk_percentage}, slippage={slippage}, fees_enabled={fees}")
         # Run the simulation on creation and store the results
         self.portfolio , self.profit, self.end_cash = self.calculate_portfolio(signals, risk_percentage, starting_cash, opens, offset, slippage, fees)
 
@@ -17,6 +18,7 @@ class Portfolio:
         shares_holding = 0
         cash = starting_cash
         fees_val = 2.5 if fees_bool else 0
+        print(f"[DEBUG][portfolio] Simulation inputs normalized: fee_per_side={fees_val}, available_price_rows={len(opens)}, aligned_signal_rows={len(signals)}, requested_offset={offset}")
 
         winning_trades = 0  # for text data analysis
         losing_trades = 0
@@ -27,6 +29,7 @@ class Portfolio:
         if tradable_days <= 0:
             self.winning_trades = 0
             self.losing_trades = 0
+            print(f"[DEBUG][portfolio] No tradable rows; guard returned starting balance. tradable_days={tradable_days}, starting_cash={starting_cash}")
             return [starting_cash], 0.0, starting_cash
 
         for i in range(tradable_days):
@@ -40,6 +43,9 @@ class Portfolio:
                     # slippage is 0.1%
                     cost = (shares_holding * price * (1 + slippage)) + fees_val
                     cash -= cost
+                    print(f"[DEBUG][portfolio] BUY at signal_index={i}, price_index={i + offset}: price={price}, risk_budget={cash_to_spend}, shares={shares_holding}, total_cost={cost}, cash_remaining={cash}")
+                else:
+                    print(f"[DEBUG][portfolio] BUY signal skipped at signal_index={i}, price_index={i + offset}: price={price}, risk_budget={cash_to_spend} buys zero whole shares")
             elif shares_holding > 0 and signals[i] == "SELL":
                 # slippage is 0.1%
                 proceeds = (shares_holding * price * (1 - slippage)) - fees_val
@@ -48,6 +54,7 @@ class Portfolio:
                     winning_trades += 1
                 else:
                     losing_trades += 1
+                print(f"[DEBUG][portfolio] SELL at signal_index={i}, price_index={i + offset}: price={price}, shares={shares_holding}, original_cost={cost}, net_proceeds={proceeds}, outcome={'win' if proceeds > cost else 'loss'}, cash_before_reset={cash}")
                 cost = 0.0
                 shares_holding = 0
             # Record total value (cash plus shares at today's price)
@@ -59,5 +66,6 @@ class Portfolio:
         end_cash = portfolio[-1] if portfolio else starting_cash
         profit = end_cash - starting_cash
 
-        print("Portfolio - ",portfolio[10:30]) #log some sample portfolio values to the console
+        print(f"[DEBUG][portfolio] Portfolio curve sample (indices 10-29 of {len(portfolio)} total points): {portfolio[10:30]}") #log some sample portfolio values to the console
+        print(f"[DEBUG][portfolio] Simulation complete: portfolio_points={len(portfolio)}, completed_wins={winning_trades}, completed_losses={losing_trades}, ending_value={end_cash}, profit={profit}, final_cash={cash}, open_position_shares={shares_holding}")
         return portfolio, profit, end_cash

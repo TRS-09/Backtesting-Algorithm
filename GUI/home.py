@@ -360,7 +360,7 @@ class HomeScreen(QWidget):
                     background-color: #45a045;
                 }
             """)
-            print("//// CSV LOADED — BUTTON GREEN")
+            print("[DEBUG][GUI][home] CSV-loaded notification received: loaded=True; strategy-settings button changed to ready style")
         else:
             self.strategysettingsbtn.setStyleSheet("""
                 QPushButton {
@@ -374,15 +374,17 @@ class HomeScreen(QWidget):
                     background-color: #666;
                 }
             """)
-            print("... CSV NOT LOADED")
+            print("[DEBUG][GUI][home] CSV is not loaded; strategy-settings button returned to its unavailable style")
 
     def base_settings_applied(self):
         # Send [fees_enabled, starting_cash, risk_percent] from the home screen to the logic handler.
         self.base_settings_list = [self.fees_checkbox.isChecked(),int(self.cash_box.value()),int(self.risk_box.value())]
+        print(f"[DEBUG][GUI][home] Portfolio settings applied: fees_enabled={self.base_settings_list[0]}, starting_cash={self.base_settings_list[1]}, risk_percent={self.base_settings_list[2]}")
         self.base_settings.emit(self.base_settings_list)
 
     def set_backtest_button_green(self):
         # Visually mark the backtest button ready after all required inputs arrive.
+        print("[DEBUG][GUI][home] Required inputs are ready; updating Run Backtest button state")
         self.backtest_btn.setStyleSheet("""
             QPushButton {
                 background-color: #3E6B43;
@@ -399,6 +401,7 @@ class HomeScreen(QWidget):
     
     def set_results_button_green(self):
         # Visually mark the results button ready after a backtest completes.
+        print("[DEBUG][GUI][home] Backtest results are ready; updating Results button state")
         self.results_btn.setStyleSheet("""
             QPushButton {
                 background-color: #3E6B43;

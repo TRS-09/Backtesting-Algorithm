@@ -20,6 +20,7 @@ oversell = 0
 csv_data = ProcessCSV(file_find_select())
 min_year = csv_data.min_year
 max_year = csv_data.max_year
+print(f"[DEBUG][legacy-main] Console backtest ready: file={csv_data.file!r}, available_years={min_year}-{max_year}, date_format={csv_data.date_format!r}, descending={csv_data.descendingcsv}")
 
 #colored texts
 fee_text = colored("Would you like the realism of fees (Y/N) :  ","blue")
@@ -39,6 +40,7 @@ while end != "Y" :
     risk = 0
     minimum_days = 2
     slippage = 0.001
+    print(f"[DEBUG][legacy-main] Starting console backtest prompt cycle: default_RSI_period={period}, minimum_days={minimum_days}, slippage={slippage}")
 
     #starting year code
     starting_year = 0
@@ -74,9 +76,11 @@ while end != "Y" :
     else:
         fees = 0
     print("")
+    print(f"[DEBUG][legacy-main] User parameters accepted: years={starting_year}-{ending_year}, risk_percent={risk}, starting_cash={starting_cash}, fees_enabled={fee == 'Y'}")
 
     # Load only the chosen date window into memory for the strategies to use.
     dates, opens, closes, highs, lows = csv_data.load_price_data(starting_year, ending_year)
+    print(f"[DEBUG][legacy-main] Selected date window loaded: dates={len(dates)}, opens={len(opens)}, closes={len(closes)}, highs={len(highs)}, lows={len(lows)}")
 
     if not dates:
         print(colored(f"No data found for year {starting_year}. Try a different year.", "yellow"))
@@ -88,9 +92,11 @@ while end != "Y" :
 
     # Run the indicator class
     ind = IndicatorCalculator(closes,dates,minimum_days,period,overbuy,oversell,lows,highs)
+    print(f"[DEBUG][legacy-main] Indicator calculator created for selected window; current RSI thresholds=({overbuy}, {oversell})")
 
     # Run the moving-average strategy first, then plot its portfolio curve.
     MA_signals = ind.moving_average()
+    print(f"[DEBUG][legacy-main] Moving-average signal list ready: count={len(MA_signals)}")
 
     MAportfolio = Portfolio(opens, risk_percentage, starting_cash, slippage, fees,MA_signals,30)
     end_cash_text = colored(round(MAportfolio.end_cash,2),"red")
@@ -110,6 +116,7 @@ while end != "Y" :
     # Run the RSI strategy with the selected thresholds and plot the result.
     rsi_offset = period + 3
     RSI_signals = ind.RSI_signals()
+    print(f"[DEBUG][legacy-main] RSI signal list ready: count={len(RSI_signals)}, thresholds=({overbuy}, {oversell}), offset={period + 3}")
     RSIportfolio = Portfolio(opens, risk_percentage, starting_cash, slippage, fees,RSI_signals,period + 3)
     end_cash_text = colored(round(RSIportfolio.end_cash,2),"red")
     profit_text = colored(round(RSIportfolio.profit,2),"red")
@@ -122,6 +129,7 @@ while end != "Y" :
 
     # plot ATR
     ATR_signals = ind.ATR()
+    print(f"[DEBUG][legacy-main] ATR signal list ready: count={len(ATR_signals)}, offset={period}")
     ATRPortfolio = Portfolio(opens, risk_percentage, starting_cash, slippage, fees,ATR_signals,period)
 
     ATRplot = PlotData(dates,period,ATRPortfolio.portfolio)
@@ -162,11 +170,13 @@ while end != "Y" :
         
     
     plot_savings(RSIplot)
+    print(f"[DEBUG][legacy-main] Strategy plots prepared for selected window; calendar_days={len(RSIplot.calendar_dates)}")
 
     plt.legend(fontsize=8)
     plt.show(block=False)
     
     end = input("Quit(Y/N) : ").strip().upper()[:1]
+    print(f"[DEBUG][legacy-main] Console backtest cycle ended; quit_choice={end!r}")
 
 # ATR — volatility measurement
 # OBV — volume pressure

@@ -18,11 +18,13 @@ def file_find_select():
 
     print("")
     folder = Path("/Users/teosmith/Desktop/CSV_for_Backtesting")
+    print(f"[DEBUG][csv] Searching console CSV folder: {folder}")
 
     # Find all CSV files in the specified folder
     for file in folder.glob("*.csv"):
         file_name_lst.append(file.name)
         file_lst.append(file)
+    print(f"[DEBUG][csv] Found {len(file_lst)} CSV file(s): {file_name_lst}")
 
     # Display the available CSV files to the user
     for i in range(0, len(file_lst)):
@@ -36,6 +38,7 @@ def file_find_select():
     # Get the user's file selection
     file_choice = int(input("Enter CSV option : "))
     print("")
+    print(f"[DEBUG][csv] User selected option {file_choice}; resolved path={file_lst[file_choice - 1]}")
 
     return file_lst[file_choice - 1]
 
@@ -51,12 +54,14 @@ class ProcessCSV:
 
         # Store the selected CSV file
         self.file = file
+        print(f"[DEBUG][csv] Initializing ProcessCSV for path={self.file!r}")
 
         # Validate the CSV and identify the locations of required columns
         self.opens_loc, self.closes_loc, self.date_loc, self.descendingcsv, self.lows_loc, self.highs_loc, self.date_format, self.fatalerror = self.validate_csv()
 
         # Determine the earliest and latest years available in the CSV
         self.min_year, self.max_year = self.year_range()
+        print(f"[DEBUG][csv] CSV metadata ready: fatalerror={self.fatalerror}, date_format={self.date_format!r}, descending={self.descendingcsv}, available_years={self.min_year}-{self.max_year}")
 
         # Initialise lists for storing the loaded price data
         self.dates = []
@@ -94,6 +99,7 @@ class ProcessCSV:
                 if year > max_year:
                     max_year = year
 
+        print(f"[DEBUG][csv] Year scan complete for {self.file!r}: min_year={min_year}, max_year={max_year}")
         return min_year, max_year
 
 
@@ -111,6 +117,8 @@ class ProcessCSV:
         self.closes = []
         self.highs = []
         self.lows = []
+
+        print(f"[DEBUG][csv] Loading OHLC rows for requested years {starting_year}-{ending_year} from {self.file!r}; descending={self.descendingcsv}")
 
         start = False
 
@@ -180,6 +188,8 @@ class ProcessCSV:
                         self.highs.append(float(line[self.highs_loc]))
                         self.lows.append(float(line[self.lows_loc]))
 
+        print(f"[DEBUG][csv] Price-window load complete: rows={len(self.dates)}, opens={len(self.opens)}, closes={len(self.closes)}, highs={len(self.highs)}, lows={len(self.lows)}, first_date={self.dates[0] if self.dates else None!r}, last_date={self.dates[-1] if self.dates else None!r}")
+
 
     # ========================================================
     # CSV VALIDATION
@@ -196,6 +206,7 @@ class ProcessCSV:
 
         df = pd.read_csv(self.file)
         row_count = len(df)  #length of file exluding the header row
+        print(f"[DEBUG][csv] Validating CSV structure: path={self.file!r}, data_rows={row_count}, headers={list(df.columns)}")
 
         # ----------------------------------------------------
         # IDENTIFY REQUIRED COLUMN HEADERS
@@ -230,12 +241,13 @@ class ProcessCSV:
             # Check that all required headers have been assigned a location
             if "" in header_locations:
                 self.fatalerror = True #ensures no other programs can be run until this value is changed to false
-                print("Fatal Error: Column missing")
+                print(f"[DEBUG][csv] Fatal validation error: required OHLC/date header not found; detected column positions={header_locations}, available headers={f_line}")
             else:
                 self.fatalerror = False
 
             # Assign the identified column locations to their respective variables
             date_loc,opens_loc,highs_loc,lows_loc,closes_loc = header_locations[0],header_locations[1],header_locations[2],header_locations[3],header_locations[4]
+            print(f"[DEBUG][csv] Required columns mapped to positions: date={date_loc}, open={opens_loc}, high={highs_loc}, low={lows_loc}, close={closes_loc}")
 
 
             # ------------------------------------------------
@@ -255,7 +267,7 @@ class ProcessCSV:
                 date = f.readline().strip("\n").split(",")[date_loc].split(split_ch)
 
             # Identify the positions of the day, month and year
-            print(date)
+            print(f"[DEBUG][csv] Sample date components used to infer format: {date}")
             for i in range(3):
                 if len(date[i]) > 3:
                     year = i
@@ -274,6 +286,7 @@ class ProcessCSV:
             format_list[year] = "%Y"
 
             format = split_ch.join(format_list)     #format of the date
+            print(f"[DEBUG][csv] Inferred date format={format!r} using separator={split_ch!r}")
 
 
             # ------------------------------------------------
@@ -292,14 +305,17 @@ class ProcessCSV:
 
                 if current_date < prev_date:
                     descending_csv = True
+                    print(f"[DEBUG][csv] Date-order sample is descending at comparison {i}: previous={prev_date}, current={current_date}")
                 elif current_date > prev_date:
                     descending_csv = False
+                    print(f"[DEBUG][csv] Date-order sample is ascending at comparison {i}: previous={prev_date}, current={current_date}")
                 else:
                     self.fatalerror = True
-                    print("Fatal Error: Dates not comparable")
+                    print(f"[DEBUG][csv] Fatal validation error: sampled dates are equal and ordering cannot be inferred; date={current_date}, comparison={i}")
 
                 prev_date = current_date
 
 
         # Return the column locations and CSV ordering information
+        print(f"[DEBUG][csv] Validation complete: fatalerror={self.fatalerror}, descending={descending_csv}, date_format={format!r}, data_rows={row_count}")
         return  opens_loc, closes_loc, date_loc, descending_csv, lows_loc, highs_loc, format, self.fatalerror

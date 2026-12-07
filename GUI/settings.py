@@ -427,4 +427,5 @@ class SettingsScreen(QWidget):
         "atr_cooldown": self.atr_cooldown_box.currentText(),
     }
 
+    print(f"[DEBUG][GUI][settings] Applying indicator configuration: {settings_data}")
     self.settings_applied.emit(settings_data)

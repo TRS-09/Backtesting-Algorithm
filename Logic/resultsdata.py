@@ -24,11 +24,13 @@ class PlotData:
             self.dates, self.portfolio_values, self.delay
         )
         self.year_tick_indices = self.build_year_tick_indices(self.calendar_dates)
+        print(f"[DEBUG][plot-data] Prepared calendar-aligned series: trading_dates={len(self.dates)}, portfolio_values={len(self.portfolio_values)}, delay={self.delay}, calendar_dates={len(self.calendar_dates)}, plotted_values={len(self.portfolio_plot)}, year_ticks={len(self.year_tick_indices)}, date_format={self.format!r}")
 
     def plotting_dates(self, dates):
         # Expand the CSV trading dates with calendar dates for weekends and other market closures.
         # Expects trading dates in YYYY-MM-DD format, ascending
         if not dates:
+            print("[DEBUG][plot-data] No trading dates supplied; calendar date expansion returned an empty list")
             return []
 
         dates_plt = []
@@ -49,16 +51,19 @@ class PlotData:
 
         # Loop stops one short of the end, so append the final date manually
         dates_plt.append(dates[-1])
+        print(f"[DEBUG][plot-data] Expanded {len(dates)} trading dates to {len(dates_plt)} calendar dates; first={dates_plt[0] if dates_plt else None!r}, last={dates_plt[-1] if dates_plt else None!r}")
         return dates_plt
 
     def graph_plot_values(self, dates, portfolio_values, delay):
         # Align the portfolio values with calendar_dates, carrying balances over closed days.
         # Line up the start of the plotted series with where the strategy actually starts
         if not self.calendar_dates or not dates or not portfolio_values:
+            print(f"[DEBUG][plot-data] Cannot align portfolio values: calendar_dates={len(self.calendar_dates)}, trading_dates={len(dates)}, portfolio_values={len(portfolio_values)}")
             return []
 
         offset = self.find_offset(self.calendar_dates, dates, delay)
         new_portfolio_values = [None] * offset
+        print(f"[DEBUG][plot-data] Aligning portfolio values: calendar_days={len(self.calendar_dates)}, trading_days={len(dates)}, portfolio_points={len(portfolio_values)}, delay={delay}, calendar_offset={offset}")
 
         # Map dates to a set for O(1) lookup while scanning calendar days
         trading_day_set = set(dates)
@@ -76,12 +81,14 @@ class PlotData:
                 # Hold the last known portfolio value on days the market is closed
                 new_portfolio_values.append(last_val)
 
+        print(f"[DEBUG][plot-data] Portfolio alignment complete: plotted_points={len(new_portfolio_values)}, leading_empty_points={offset}, values_consumed={j}")
         return new_portfolio_values
 
     def find_offset(self, plting_dates, dates, delay):
         # Return the calendar index of the first trading date represented by the portfolio.
         # Find where the trading day at `delay` lands in the full calendar date list
         if not dates or not plting_dates:
+            print(f"[DEBUG][plot-data] Offset defaulted to zero because a date list is empty: calendar_dates={len(plting_dates)}, trading_dates={len(dates)}, delay={delay}")
             return 0
 
         safe_delay = min(delay, len(dates) - 1)
@@ -89,14 +96,17 @@ class PlotData:
 
         for idx, cal_day in enumerate(plting_dates):
             if cal_day == trade_date:
+                print(f"[DEBUG][plot-data] Matched delay date {trade_date!r} at calendar index {idx}")
                 return idx
 
+        print(f"[DEBUG][plot-data] Delay date {trade_date!r} was not found in calendar dates; using offset 0")
         return 0
 
     def build_year_tick_indices(self, calendar_dates):
         # Return calendar-list positions where the displayed year changes.
         # Grab the index each time the year changes so x-axis ticks stay readable
         if not calendar_dates:
+            print("[DEBUG][plot-data] No calendar dates supplied; year tick list is empty")
             return []
 
         tick_indices = []
@@ -112,28 +122,29 @@ class PlotData:
         if tick_indices and (len(calendar_dates) - 1 - tick_indices[-1] > 100):
             tick_indices.append(len(calendar_dates) - 1)
 
+        print(f"[DEBUG][plot-data] Year tick indices built: count={len(tick_indices)}, indices={tick_indices}")
         return tick_indices
 
     def build_savings_series(self, starting_cash, start_year, end_year, calendar_dates, rate=0.05):
         # Build benchmark points at year ticks; x_values are calendar indices and y_values are balances.
         x_values = [0]
         y_values = [starting_cash]  
-        print("starting cash: ",starting_cash)
+        print(f"[DEBUG][plot-data][savings] Building benchmark: starting_cash={starting_cash}, years={start_year}-{end_year}, annual_rate={rate}, calendar_dates={len(calendar_dates)}, year_ticks={self.year_tick_indices}")
 
         for i in range(len(self.year_tick_indices)-1):
             initial_tick = datetime.strptime(calendar_dates[self.year_tick_indices[i]], self.format).date()
             next_tick = datetime.strptime(calendar_dates[self.year_tick_indices[i+1]], self.format).date() 
 
-            print(calendar_dates[self.year_tick_indices[i]],calendar_dates[self.year_tick_indices[i+1]])
+            print(f"[DEBUG][plot-data][savings] Compounding interval {i}: from={calendar_dates[self.year_tick_indices[i]]} to={calendar_dates[self.year_tick_indices[i+1]]}")
 
             # Compound by the actual elapsed days between consecutive calendar ticks.
             gap = (next_tick-initial_tick).days
-            print("gap: ",gap)
+            print(f"[DEBUG][plot-data][savings] Elapsed calendar days in interval={gap}")
 
             x_values.append(self.year_tick_indices[i+1])
             y_values.append(y_values[i] * ((rate+1)**(gap/365)))
 
-        print("savings series y values: ",y_values)
+        print(f"[DEBUG][plot-data][savings] Benchmark points ready: x_indices={x_values}, balances={y_values}")
 
 
         
@@ -193,6 +204,7 @@ class RecieveData(QObject):
 
     def ready(self):
         # Only ready once file, years, indicator settings, and base settings are all in
+        print(f"[DEBUG][input-state] Readiness check: settings={self.settings_present}, years={self.years_present}, file={self.file_present}, base_settings={self.base_settings_present}")
         return all([
             self.settings_present,
             self.years_present,
@@ -204,17 +216,19 @@ class RecieveData(QObject):
         # Store the [start_year, end_year] pair sent by the upload screen.
         self.start_year = years[0]
         self.end_year = years[1]
-        print("Start/End years recorded", self.start_year, self.end_year, "(resultsdata.py)")
+        print(f"[DEBUG][input-state] Year window received from upload screen: start_year={self.start_year}, end_year={self.end_year}")
         self.years_present = True
         if self.ready():
+            print("[DEBUG][input-state] All required input groups are now present after receiving years; emitting ready_to_backtest")
             self.ready_to_backtest.emit()
 
     def receive_file(self, input_file: str):
         # Store the selected CSV path from the upload screen.
         self.file = input_file
         self.file_present = True
-        print("File Recorded", self.file, "(resultsdata.py)")
+        print(f"[DEBUG][input-state] CSV path received from upload screen: path={self.file!r}")
         if self.ready():
+            print("[DEBUG][input-state] All required input groups are now present after receiving the CSV path; emitting ready_to_backtest")
             self.ready_to_backtest.emit()
 
     def recieve_settings(self, settings: dict):
@@ -234,24 +248,27 @@ class RecieveData(QObject):
         self.atr_multiplier = float(self.settings.get("atr_multiplier", 1.5))
         self.atr_cooldown = int(self.settings.get("atr_cooldown", 2))
 
-        print("Settings recorded", self.settings, "(resultsdata.py)")
+        print(f"[DEBUG][input-state] Indicator settings received and converted: raw={self.settings}, RSI(overbought={self.rsi_overbought}, oversold={self.rsi_oversold}, period={self.rsi_period}), SMA(fast={self.sma_fast}, slow={self.sma_slow}, cooldown={self.sma_min_days}), ATR(period={self.atr_period}, multiplier={self.atr_multiplier}, cooldown={self.atr_cooldown})")
         self.settings_present = True
         if self.ready():
+            print("[DEBUG][input-state] All required input groups are now present after receiving indicator settings; emitting ready_to_backtest")
             self.ready_to_backtest.emit()
 
     def recieve_columns(self, columns_present: list):
         # Store the detected CSV columns sent after validation.
         self.columns_present = columns_present
-        print("Recieved columns:", self.columns_present, "(resultsdata.py)")
+        print(f"[DEBUG][input-state] Validated CSV column order received: {self.columns_present}")
         if self.ready():
+            print("[DEBUG][input-state] All required input groups are now present after receiving CSV columns; emitting ready_to_backtest")
             self.ready_to_backtest.emit()
 
     def recieve_base_settings(self, base_settings: list):
         # Store the home screen's [fees_enabled, starting_cash, risk_percent] values.
         self.base_settings = base_settings
         self.base_settings_present = True
-        print("Recieved base settings: ", self.base_settings, "(resultsdata.py)")
+        print(f"[DEBUG][input-state] Portfolio settings received: fees_enabled={self.base_settings[0] if self.base_settings else None}, starting_cash={self.base_settings[1] if len(self.base_settings) > 1 else None}, risk_percent={self.base_settings[2] if len(self.base_settings) > 2 else None}")
         if self.ready():
+            print("[DEBUG][input-state] All required input groups are now present after receiving portfolio settings; emitting ready_to_backtest")
             self.ready_to_backtest.emit()
 
 
@@ -269,10 +286,13 @@ class BacktestRun(QObject):
     def calculate_signals(self):
         # Load the selected CSV window, then calculate SMA, RSI, and ATR signal lists.
         # Load and validate the CSV for the chosen year window first
+        print(f"[DEBUG][backtest] Preparing input data for CSV={self.logic.file!r}, requested_years={self.logic.start_year}-{self.logic.end_year}")
         self.CSV = ProcessCSV(self.logic.file)
         if not self.CSV.fatalerror:
             self.CSV.load_price_data(self.logic.start_year, self.logic.end_year)
+            print(f"[DEBUG][backtest] CSV window loaded: dates={len(self.CSV.dates)}, opens={len(self.CSV.opens)}, closes={len(self.CSV.closes)}, highs={len(self.CSV.highs)}, lows={len(self.CSV.lows)}")
         else:
+            print(f"[DEBUG][backtest] CSV validation marked the file as fatal: {self.logic.file!r}")
             raise(ValueError, "fatal error in the CSV")
 
         # Generate signals for all three strategies
@@ -286,6 +306,7 @@ class BacktestRun(QObject):
         self.sma_signals = self.Signals.moving_average()
         self.rsi_signals = self.Signals.RSI_signals()
         self.atr_signals = self.Signals.ATR_signals()
+        print(f"[DEBUG][backtest] Primary signal lists calculated: SMA={len(self.sma_signals)}, RSI={len(self.rsi_signals)}, ATR={len(self.atr_signals)}")
 
         self.all_signals = {"SMA":self.Signals.moving_average(),"RSI":self.Signals.RSI_signals(),"ATR":self.Signals.ATR_signals()} #used for calculating the text analysis (results.py)
 
@@ -313,6 +334,8 @@ class BacktestRun(QObject):
             if not name or name.upper() == "SAVINGS" or name not in signals:
                 continue
 
+            print(f"[DEBUG][results-analysis] Calculating summary for {name}: plotted_values={len(algorithm.get('y') or [])}, available_signal_values={len(signals.get(name) or [])}")
+
             portfolio_values = algorithm.get("y") or []
 
             start_cash = None
@@ -331,7 +354,7 @@ class BacktestRun(QObject):
                 profit = end_cash - start_cash
                 return_pct = ((end_cash - start_cash) / start_cash) * 100.0
             else:
-                print("Start cash or end cash returned None")
+                print(f"[DEBUG][results-analysis] Cannot calculate profit/return for {name}: first_balance={start_cash}, last_balance={end_cash}")
                 profit = 0.0
                 return_pct = 0.0
 
@@ -346,10 +369,10 @@ class BacktestRun(QObject):
                         max_drawdown = max(drawdown, max_drawdown)
 
             winning_trades, losing_trades = trades.get(name, [0, 0])
-            num_trades = len()
+            num_trades = winning_trades + losing_trades
             win_rate = (winning_trades / num_trades) * 100.0 if num_trades > 0 else None
 
-            print(profit, return_pct, max_drawdown, num_trades, win_rate, name)
+            print(f"[DEBUG][results-analysis] {name} metrics: profit={profit}, return_pct={return_pct}, max_drawdown_pct={max_drawdown}, trade_count={num_trades}, win_rate_pct={win_rate}, wins={winning_trades}, losses={losing_trades}")
 
             text_analysis[name] = [profit, return_pct, max_drawdown, num_trades, win_rate]
 
@@ -359,6 +382,7 @@ class BacktestRun(QObject):
     def run_portfolio(self):
         # Simulate each strategy, prepare graph series, then emit results to the GUI.
         slippage = 0.001
+        print(f"[DEBUG][backtest] Portfolio run started: selected_years={self.logic.start_year}-{self.logic.end_year}, configured_slippage={slippage}")
         self.calculate_signals()
 
         # base_settings comes from HomeScreen as [fees_enabled, starting_cash, risk_percent].
@@ -368,7 +392,7 @@ class BacktestRun(QObject):
         # Portfolio expects risk as a fraction (for example, 10% becomes 0.10).
         risk_decimal = risk_pct / 100.0
 
-        print("risk percentage: ",risk_decimal)
+        print(f"[DEBUG][backtest] Portfolio parameters: starting_cash={starting_cash}, fees_enabled={fees}, risk_percent={risk_pct}, risk_fraction={risk_decimal}, slippage={slippage}")
 
         # Run portfolio simulation for each strategy
         self.SMA_portfolio = Portfolio(
@@ -382,18 +406,16 @@ class BacktestRun(QObject):
         )
 
         self.trades = {"SMA":[self.SMA_portfolio.winning_trades,self.SMA_portfolio.losing_trades],"RSI":[self.RSI_portfolio.winning_trades,self.RSI_portfolio.losing_trades],"ATR":[self.ATR_portfolio.winning_trades,self.ATR_portfolio.losing_trades]}
+        print(f"[DEBUG][backtest] Portfolio calculations complete: SMA(end={self.SMA_portfolio.end_cash}, profit={self.SMA_portfolio.profit}, trades={self.trades['SMA']}), RSI(end={self.RSI_portfolio.end_cash}, profit={self.RSI_portfolio.profit}, trades={self.trades['RSI']}), ATR(end={self.ATR_portfolio.end_cash}, profit={self.ATR_portfolio.profit}, trades={self.trades['ATR']})")
 
         # Quick debug prints to check series lengths line up as expected
-        print("SMA portfolio length:", len(self.SMA_portfolio.portfolio))
-        print("RSI portfolio length:", len(self.RSI_portfolio.portfolio))
-        print("ATR portfolio length:", len(self.ATR_portfolio.portfolio))
-        print("CSV dates length:", len(self.CSV.dates))
-        print(self.logic.atr_period, self.logic.rsi_period)
+        print(f"[DEBUG][backtest] Series length check: SMA_portfolio={len(self.SMA_portfolio.portfolio)}, RSI_portfolio={len(self.RSI_portfolio.portfolio)}, ATR_portfolio={len(self.ATR_portfolio.portfolio)}, CSV_dates={len(self.CSV.dates)}, ATR_period={self.logic.atr_period}, RSI_period={self.logic.rsi_period}")
 
         # Each PlotData object holds a strategy's calendar x-axis and aligned portfolio y-values.
         SMA_plot = PlotData(self.CSV.dates, 1, self.SMA_portfolio.portfolio, self.CSV.date_format)
         RSI_plot = PlotData(self.CSV.dates, int(self.logic.rsi_period) + 3, self.RSI_portfolio.portfolio, self.CSV.date_format)
         ATR_plot = PlotData(self.CSV.dates, int(self.logic.atr_period), self.ATR_portfolio.portfolio, self.CSV.date_format)
+        print(f"[DEBUG][backtest] Plot data prepared: SMA calendar/value lengths={len(SMA_plot.calendar_dates)}/{len(SMA_plot.portfolio_plot)}, RSI={len(RSI_plot.calendar_dates)}/{len(RSI_plot.portfolio_plot)}, ATR={len(ATR_plot.calendar_dates)}/{len(ATR_plot.portfolio_plot)}")
 
         savings_series = SMA_plot.build_savings_series(
             starting_cash, self.logic.start_year, self.logic.end_year, SMA_plot.calendar_dates
@@ -436,9 +458,10 @@ class BacktestRun(QObject):
 
         results_data = self.data_results(plottting_data,self.all_signals,self.trades,self)
         
-        print(RSI_plot.portfolio_plot)
-        print(savings_series["y"])
+        print(f"[DEBUG][backtest] Full RSI calendar-aligned portfolio values: {RSI_plot.portfolio_plot}")
+        print(f"[DEBUG][backtest] Savings benchmark balances: {savings_series['y']}")
         # Unlock the results button and push the plotted series to the results screen
+        print(f"[DEBUG][backtest] Emitting completed results: plotted_series={len(plottting_data)}, analyzed_strategies={len(results_data)}, result_names={[item.get('algorithm') for item in plottting_data]}")
         self.ready_to_results.emit()
         self.results_ready.emit([plottting_data,results_data])
 

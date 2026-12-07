@@ -9,6 +9,7 @@ class PlotData:
         self.dates = dates
         self.delay = delay
         self.portfolio_plot = self.graph_plot_values(dates,portfolio_values,delay)
+        print(f"[DEBUG][legacy-plot-data] Prepared series: trading_dates={len(dates)}, portfolio_values={len(portfolio_values)}, delay={delay}, calendar_dates={len(self.calendar_dates)}, plotted_values={len(self.portfolio_plot)}")
 
     def plotting_dates(self,dates):
         """
@@ -16,6 +17,7 @@ class PlotData:
         Input is expected to be trading dates (YYYY-MM-DD) in ascending order.
         """
         dates_plt = []
+        print(f"[DEBUG][legacy-plot-data] Expanding {len(dates)} trading dates into calendar dates")
         # Walk through adjacent pairs and measure the day gap between them.
         for i in range(0,len(dates)-1):
             prev_date,present_date = datetime.strptime(dates[i],"%Y-%m-%d"),datetime.strptime(dates[i+1],"%Y-%m-%d")
@@ -32,6 +34,7 @@ class PlotData:
                     dates_plt.append(str(new_date.date()))
         # The loop appends the "left" date of each pair, so add the last original date here.
         dates_plt.append(dates[-1])
+        print(f"[DEBUG][legacy-plot-data] Date expansion complete: calendar_points={len(dates_plt)}, first={dates_plt[0] if dates_plt else None!r}, last={dates_plt[-1] if dates_plt else None!r}")
         return dates_plt
 
     def graph_plot_values(self,dates,portfolio_values,delay):
@@ -44,6 +47,7 @@ class PlotData:
         """
         # Convert trading-day delay into the equivalent calendar-day index.
         offset = self.find_offset(self.calendar_dates,dates,delay)
+        print(f"[DEBUG][legacy-plot-data] Aligning portfolio data: date_count={len(dates)}, value_count={len(portfolio_values)}, delay={delay}, calendar_offset={offset}")
         new_portfolio_values = []
         # Left-pad with None so y starts at same calendar index as first portfolio value.
         for x in range(offset):
@@ -57,6 +61,7 @@ class PlotData:
                 j += 1
             else:
                 new_portfolio_values.append(prev_value)
+        print(f"[DEBUG][legacy-plot-data] Portfolio alignment complete: plotted_points={len(new_portfolio_values)}, leading_none_padding={offset}")
         return new_portfolio_values
 
     def find_offset(self,plting_dates,dates,delay):
@@ -67,10 +72,12 @@ class PlotData:
         The index where it appears is the number of calendar points to skip/pad.
         """
         trade_date = dates[delay]
+        print(f"[DEBUG][legacy-plot-data] Finding calendar offset for delayed trading date={trade_date!r}, delay={delay}")
         offset = 0
         for i in plting_dates:
             if trade_date != i:
                 offset += 1
             else:
                 break
+        print(f"[DEBUG][legacy-plot-data] Calendar offset resolved to index={offset}")
         return offset

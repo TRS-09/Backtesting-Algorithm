@@ -12,6 +12,7 @@ from GUI.info import InfoScreen
 from Logic.resultsdata import RecieveData,BacktestRun
 
 app = QApplication(sys.argv)
+print("[DEBUG][main] Qt application created; constructing screens and backtest state")
 
 stack = QStackedWidget()
 stack.setStyleSheet("background-color: #323232;")
@@ -23,6 +24,7 @@ csvscreen = loadCSV ()
 results = Results()
 info = InfoScreen()
 logic_handler = RecieveData()  #Instantiates resultsdata to recieve data from the gui screens 
+print("[DEBUG][main] Home, settings, CSV, results, info screens and RecieveData handler instantiated")
 
 stack.addWidget(home)  # index 0
 stack.addWidget(setting)  # index 1
@@ -61,10 +63,12 @@ logic_handler.ready_to_backtest.connect(home.set_backtest_button_green)
 
 def run_portfolio_if_ready():
     # Start a backtest only after RecieveData has all required inputs from the screens.
+    print("[DEBUG][main] Run Backtest requested; checking required input state")
     if logic_handler.ready():   
+        print(f"[DEBUG][main] Required inputs are present; starting portfolio run for file={logic_handler.file!r}, years={logic_handler.start_year}-{logic_handler.end_year}")
         Backtest1.run_portfolio()
     else:
-        print(">>>>> Not enough data to calculate portfolio <<<<<")
+        print(f"[DEBUG][main] Backtest not started; incomplete inputs: settings={logic_handler.settings_present}, years={logic_handler.years_present}, file={logic_handler.file_present}, base_settings={logic_handler.base_settings_present}")
 
 Backtest1 = BacktestRun(logic_handler)
 home.run_backtest.connect(run_portfolio_if_ready)
@@ -74,4 +78,5 @@ Backtest1.results_ready.connect(results.update_graph) #emits plotting_data, a li
 Backtest1.ready_to_results.connect(home.set_results_button_green)
 
 stack.show()
+print("[DEBUG][main] Main window shown; entering Qt event loop")
 sys.exit(app.exec()) 

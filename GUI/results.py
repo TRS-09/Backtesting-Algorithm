@@ -262,17 +262,23 @@ class Results(QWidget):
         series_list = results_data[0]
         text_analysis = results_data[1] # {algorithm_name: [profit,return_pct,max_drawdown,num_trades,win_rate]...}
 
+        print(f"[DEBUG][GUI][results] Updating graph: title={title!r}, series_count={len(series_list or [])}, analysis_keys={list(text_analysis or {})}, include_savings={include_savings}")
+        for series in series_list or []:
+            print(f"[DEBUG][GUI][results] Incoming series: algorithm={series.get('algorithm')!r}, label={series.get('label')!r}, x_points={len(series.get('x') or [])}, y_points={len(series.get('y') or [])}, tick_count={len(series.get('tick_indices') or [])}")
+
         self._update_text_analysis(text_analysis) #update the text portion of the screen
 
         self.ax.clear()
 
         if not series_list:
+            print("[DEBUG][GUI][results] No plotting series supplied; cleared graph and returned")
             self.canvas.draw()
             return
 
         # Strategy x values are calendar-date strings; the longest list is the full date axis.
         ref_series = max(series_list, key=lambda s: len(s.get("x") or []))
         ref_x = ref_series.get("x") or []
+        print(f"[DEBUG][GUI][results] Shared graph axis selected: reference_algorithm={ref_series.get('algorithm')!r}, reference_dates={len(ref_x)}, first_date={ref_x[0] if ref_x else None!r}, last_date={ref_x[-1] if ref_x else None!r}")
         # Convert a date string to its position on the graph's shared x axis.
         x_to_idx = {dt: idx for idx, dt in enumerate(ref_x)}
 
@@ -291,6 +297,7 @@ class Results(QWidget):
 
             # The checkbox can hide a supplied savings series.
             if is_savings_series and not include_savings:
+                print(f"[DEBUG][GUI][results] Skipping savings series because include_savings is false: label={label!r}")
                 continue
             if label:
                 has_any_label = True
@@ -320,10 +327,14 @@ class Results(QWidget):
                 )
                 if is_savings_series:
                     plotted_savings = True
+                print(f"[DEBUG][GUI][results] Plotted series {series.get('algorithm') or label!r}: mapped_points={len(mapped_x)}, savings={is_savings_series}")
+            else:
+                print(f"[DEBUG][GUI][results] No points mapped for series {series.get('algorithm') or label!r}: raw_x={len(raw_x)}, cleaned_y={len(clean_y)}")
 
         # Older callers may omit a prepared savings dict; build a fallback in that case.
         if include_savings and not plotted_savings:
             starting_cash = self._find_starting_cash(series_list)
+            print(f"[DEBUG][GUI][results] Prepared fallback savings benchmark: starting_cash={starting_cash}, reference_dates={len(ref_x)}")
             self._plot_savings_benchmark(ref_x, x_to_idx, starting_cash, rate=0.05)
             has_any_label = True
 
@@ -358,6 +369,7 @@ class Results(QWidget):
 
         self.fig.tight_layout()
         self.canvas.draw()
+        print(f"[DEBUG][GUI][results] Graph refresh complete: plotted_savings={plotted_savings}, legend_visible={has_any_label}")
 
     def _format_metric(self, val, suffix="", decimals=2, signed=False):
         if val is None:
@@ -373,8 +385,11 @@ class Results(QWidget):
 
     def _update_text_analysis(self, text_analysis):
         if not text_analysis:
+            print("[DEBUG][GUI][results] No text-analysis metrics supplied; showing empty-state message")
             self.text_box.setPlainText("No strategy analysis available.")
             return
+
+        print(f"[DEBUG][GUI][results] Formatting metrics for strategies: {list(text_analysis)}")
 
         sections = []
         for algo_name, stats in text_analysis.items():  #[profit,return_pct,max_drawdown,num_trades,win_rate]
@@ -400,3 +415,4 @@ class Results(QWidget):
             sections.append(block)
 
         self.text_box.setPlainText("\n\n".join(sections))
+        print(f"[DEBUG][GUI][results] Text analysis updated: section_count={len(sections)}")

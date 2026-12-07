@@ -249,12 +249,15 @@ class loadCSV(QWidget):
             self, "Select File", "", "CSV Files (*.csv)"
         )
         if not path:
+            print("[DEBUG][GUI][upload] File picker closed without selecting a CSV")
             return
 
         self.file_path = path
+        print(f"[DEBUG][GUI][upload] File picker selected path={self.file_path!r}")
         self.file_label.setText(path)
 
         self.CSV = ProcessCSV(path)
+        print(f"[DEBUG][GUI][upload] CSV processor created: fatalerror={self.CSV.fatalerror}, year_range={self.CSV.min_year}-{self.CSV.max_year}")
         self.build_year_dropdowns()
 
     def build_year_dropdowns(self):
@@ -266,6 +269,7 @@ class loadCSV(QWidget):
                 item.widget().deleteLater()
 
         min_year, max_year = self.CSV.year_range()
+        print(f"[DEBUG][GUI][upload] Rebuilding year selectors from CSV range {min_year}-{max_year}")
 
         # Shared style for dark-themed dropdowns
         combo_style = """
@@ -316,6 +320,7 @@ class loadCSV(QWidget):
         self.end_dropdown.addItems(
             [str(y) for y in range(min_year + 1, max_year + 1)]
         )
+        print(f"[DEBUG][GUI][upload] Year selectors populated: start_choices={self.start_dropdown.count()}, end_choices={self.end_dropdown.count()}")
 
         # Update valid end years when start year changes
         self.start_dropdown.currentIndexChanged.connect(self.update_end_dropdown)
@@ -351,11 +356,13 @@ class loadCSV(QWidget):
     def update_end_dropdown(self):
         # Keep end-year choices later than the currently selected start year.
         if not self.CSV:
+            print("[DEBUG][GUI][upload] End-year selector update skipped because no CSV is loaded")
             return
         min_year, max_year = self.CSV.year_range()
         try:
             start = int(self.start_dropdown.currentText())
         except ValueError:
+            print(f"[DEBUG][GUI][upload] End-year selector update skipped; invalid start-year selection={self.start_dropdown.currentText()!r}")
             return
 
         current_end = self.end_dropdown.currentText()
@@ -374,6 +381,7 @@ class loadCSV(QWidget):
             self.end_dropdown.setCurrentIndex(0)
 
         self.end_dropdown.blockSignals(False)
+        print(f"[DEBUG][GUI][upload] End-year choices refreshed for start_year={start}: available={valid_end_years}, selected={self.end_dropdown.currentText()!r}")
 
     def on_apply_years_clicked(self):
         # Read both dropdowns and emit the chosen [start_year, end_year] pair.
@@ -381,6 +389,7 @@ class loadCSV(QWidget):
         self.end = int(self.end_dropdown.currentText())
 
         self.year_range = [self.start, self.end]
+        print(f"[DEBUG][GUI][upload] Applying selected year window: start_year={self.start}, end_year={self.end}")
         self.years_applied.emit(self.year_range)
 
     # ------------------------------------------------------------
@@ -390,13 +399,15 @@ class loadCSV(QWidget):
     def on_validate_clicked(self):
         # Validate the selected file, then show its required columns in CSV order.
         if not self.file_path:
-            print("No file selected")
+            print("[DEBUG][GUI][upload] CSV validation requested without a selected file")
             return
 
         #validate it
+        print(f"[DEBUG][GUI][upload] Starting CSV validation for selected path={self.file_path!r}")
         processor = ProcessCSV(self.file_path)
 
         if getattr(processor, "fatalerror", True):
+            print(f"[DEBUG][GUI][upload] Validation failed: fatalerror={getattr(processor, 'fatalerror', True)}, detected_columns={getattr(processor, 'columns_present', None)}")
             self.columns_label.setText("Validation failed: fatal error detected.")
             return
         else:
@@ -414,6 +425,7 @@ class loadCSV(QWidget):
             # Sort by column index so the string reflects left-to-right order in the CSV
             ordered_headers = [index_to_name[idx] for idx in sorted(index_to_name)]
             header_order_str = " | ".join(ordered_headers)
+            print(f"[DEBUG][GUI][upload] Validation succeeded: ordered_columns={ordered_headers}, date_format={processor.date_format!r}, available_years={processor.min_year}-{processor.max_year}")
 
             # Example output / UI update
             self.columns_label.setText(header_order_str)
@@ -425,6 +437,7 @@ class loadCSV(QWidget):
     def dragEnterEvent(self, event):
         # Accept URL drops and highlight the target while a file is over it.
         if event.mimeData().hasUrls():
+            print(f"[DEBUG][GUI][upload] File drag entered CSV drop area: url_count={len(event.mimeData().urls())}")
             event.acceptProposedAction()
             self.dragndrop.setStyleSheet("""
                 QLabel {
@@ -438,6 +451,7 @@ class loadCSV(QWidget):
 
     def dragLeaveEvent(self, event):
         # Restore the default target style when a dragged file leaves.
+        print("[DEBUG][GUI][upload] File drag left CSV drop area")
         self.dragndrop.setStyleSheet("""
             QLabel {
                 border: 3px dashed #888;
@@ -450,9 +464,11 @@ class loadCSV(QWidget):
     def dropEvent(self, event):
         # Read the dropped path, reject non-CSV files, or load the CSV and its years.
         file_path = event.mimeData().urls()[0].toLocalFile()
+        print(f"[DEBUG][GUI][upload] File dropped onto CSV target: path={file_path!r}")
 
         # Check if it is NOT a CSV file
         if not file_path.lower().endswith('.csv'):
+            print(f"[DEBUG][GUI][upload] Rejected dropped file with unsupported extension: path={file_path!r}")
             # Flash RED for error feedback
             self.dragndrop.setStyleSheet("""
                 QLabel {
@@ -505,8 +521,10 @@ class loadCSV(QWidget):
         
         # Gets the file path from the file dropped, and displays it  
         self.file_path = file_path
+        print(f"[DEBUG][GUI][upload] Accepted dropped CSV path={self.file_path!r}; emitting file path and reading metadata")
         self.file_label.setText(file_path)
         self.file_path_got.emit(self.file_path)
 
         self.CSV = ProcessCSV(file_path)
+        print(f"[DEBUG][GUI][upload] Dropped CSV processor created: fatalerror={self.CSV.fatalerror}, year_range={self.CSV.min_year}-{self.CSV.max_year}")
         self.build_year_dropdowns()
