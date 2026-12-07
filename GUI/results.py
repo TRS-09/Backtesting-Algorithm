@@ -13,6 +13,7 @@ from matplotlib.figure import Figure
 class Results(QWidget):
     # Navigation signals
     go_home = Signal()
+    save_results = Signal()
 
     def __init__(self):
         super().__init__()
@@ -182,7 +183,10 @@ class Results(QWidget):
                 background-color: #45a045;
             }
         """)
+        btn.clicked.connect(self.save_results.emit)
         return btn
+
+
 
     # ------------------------------------------------------------
     # Graph Plotting Helper
@@ -260,13 +264,13 @@ class Results(QWidget):
         # series_list comes from BacktestRun.results_ready: one dict per strategy and one for savings.
         # Each dict contains matching x/y lists, plus an optional label, color, and tick_indices.
         series_list = results_data[0]
-        text_analysis = results_data[1] # {algorithm_name: [profit,return_pct,max_drawdown,num_trades,win_rate]...}
+        self.text_analysis = results_data[1] # {algorithm_name: [profit,return_pct,max_drawdown,num_trades,win_rate]...}
 
-        print(f"[DEBUG][GUI][results] Updating graph: title={title!r}, series_count={len(series_list or [])}, analysis_keys={list(text_analysis or {})}, include_savings={include_savings}")
+        print(f"[DEBUG][GUI][results] Updating graph: title={title!r}, series_count={len(series_list or [])}, analysis_keys={list(self.text_analysis or {})}, include_savings={include_savings}")
         for series in series_list or []:
             print(f"[DEBUG][GUI][results] Incoming series: algorithm={series.get('algorithm')!r}, label={series.get('label')!r}, x_points={len(series.get('x') or [])}, y_points={len(series.get('y') or [])}, tick_count={len(series.get('tick_indices') or [])}")
 
-        self._update_text_analysis(text_analysis) #update the text portion of the screen
+        self._update_text_analysis(self.text_analysis) #update the text portion of the screen
 
         self.ax.clear()
 
