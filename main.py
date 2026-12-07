@@ -19,6 +19,9 @@ from PySide6.QtCore import QMarginsF
 from PySide6.QtGui import QPageLayout, QPageSize, QTextDocument
 from PySide6.QtPrintSupport import QPrinter
 
+#filename seconds
+from datetime import datetime
+
 app = QApplication(sys.argv)
 print("[DEBUG][main] Qt application created; constructing screens and backtest state")
 
@@ -86,7 +89,8 @@ Backtest1.results_ready.connect(results.update_graph)  # emits plotting_data, a 
 Backtest1.ready_to_results.connect(home.set_results_button_green)
 
 # call the backtest saving function
-downloads_pdf = os.path.join(os.path.expanduser("~"), "Downloads", "Backtest_save.pdf")
+file_name = "Backtest_Report_" + str(datetime.now().strftime("%S%f")) + ".pdf"
+downloads_pdf = os.path.join(os.path.expanduser("~"), "Downloads", file_name)
 results.save_results.connect(
     lambda: save_backtest_pdf(downloads_pdf, results.fig, logic_handler, results.text_analysis)
 )
@@ -201,6 +205,7 @@ def save_backtest_pdf(file_path: str, fig, logic, text_analysis: dict):
         doc = QTextDocument()
         doc.setHtml(html)
         doc.print_(printer)
+        print("[DEBUG][GUI][main] Saved file:" + str(downloads_pdf))
     finally:
         # Remove the temporary chart image even if PDF generation raises an error.
         if os.path.exists(tmp_path):
