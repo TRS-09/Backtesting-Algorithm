@@ -393,6 +393,7 @@ class Results(QWidget):
 
         sections = []
         for algo_name, stats in text_analysis.items():  #[profit,return_pct,max_drawdown,num_trades,win_rate]
+            stats[0] = round(stats[0],2)
             profit = stats[0]
             return_pct = stats[1]
             max_drawdown = stats[2]
@@ -400,7 +401,7 @@ class Results(QWidget):
             win_rate = stats[4]
 
             profit_str = self._format_metric(profit, decimals=2, signed=False)
-            profit_display = (f"-£{stats[0]}" if stats[0] < 0 else f"+£{stats[0]}") if profit_str != "N/A" else "N/A"
+            profit_display = (f"-£{abs(stats[0])}" if stats[0] < 0 else f"+£{stats[0]}") if profit_str != "N/A" else "N/A"
             return_str = self._format_metric(return_pct, suffix="%", decimals=2, signed=True)
             dd_str = self._format_metric(max_drawdown, suffix="%", decimals=2, signed=False)
             win_str = self._format_metric(win_rate, suffix="%", decimals=1, signed=False)
