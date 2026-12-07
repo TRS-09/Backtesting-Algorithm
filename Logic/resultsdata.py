@@ -287,6 +287,7 @@ class BacktestRun(QObject):
         self.rsi_signals = self.Signals.RSI_signals()
         self.atr_signals = self.Signals.ATR_signals()
 
+        self.all_signals = {"SMA":self.Signals.moving_average(),"RSI":self.Signals.RSI_signals(),"ATR":self.Signals.ATR_signals()} #used for calculating the text analysis (results.py)
 
     def _format_profit(self, profit):
         # Format a numeric profit as a pound amount while keeping the minus sign outside £.
@@ -300,6 +301,59 @@ class BacktestRun(QObject):
         profit_str = self._format_profit(getattr(portfolio, "profit", 0.0))
         end_year = int(self.logic.end_year) + 1
         return f"{name} | Risk = {risk_pct}% | Profit = {profit_str} | {self.logic.start_year}→{end_year}"
+
+
+    def data_results(self, series_list, signals, trades,all_trades):
+        # series_list: list of plotting dicts per series
+        # signals: BUY/SELL signals (dictionary of each algorithm's signals)
+        # trades: winning trades + losing trades (dictionary {name: [winning, losing]})
+        text_analysis = {}
+        for algorithm in series_list:
+            name = algorithm.get("algorithm")
+            if not name or name.upper() == "SAVINGS" or name not in signals:
+                continue
+
+            portfolio_values = algorithm.get("y") or []
+
+            start_cash = None
+            for x in portfolio_values:  # first non-None value
+                if x is not None:
+                    start_cash = float(x)
+                    break
+
+            end_cash = None
+            for x in reversed(portfolio_values):  # last non-None value
+                if x is not None:
+                    end_cash = float(x)
+                    break
+
+            if start_cash is not None and end_cash is not None and start_cash != 0:
+                profit = end_cash - start_cash
+                return_pct = ((end_cash - start_cash) / start_cash) * 100.0
+            else:
+                print("Start cash or end cash returned None")
+                profit = 0.0
+                return_pct = 0.0
+
+            max_drawdown = 0.0
+            peak = 0.0
+            for value in portfolio_values:  # max drawdown (%)
+                if value is not None:
+                    val = float(value)
+                    peak = max(peak, val)
+                    if peak > 0:
+                        drawdown = ((peak - val) / peak) * 100.0
+                        max_drawdown = max(drawdown, max_drawdown)
+
+            winning_trades, losing_trades = trades.get(name, [0, 0])
+            num_trades = len()
+            win_rate = (winning_trades / num_trades) * 100.0 if num_trades > 0 else None
+
+            print(profit, return_pct, max_drawdown, num_trades, win_rate, name)
+
+            text_analysis[name] = [profit, return_pct, max_drawdown, num_trades, win_rate]
+
+        return text_analysis
 
     # runs the portfolio calculation given the signals for each algorithm
     def run_portfolio(self):
@@ -327,6 +381,8 @@ class BacktestRun(QObject):
             self.CSV.opens, risk_decimal, starting_cash,slippage , fees, self.atr_signals, int(self.logic.atr_period)
         )
 
+        self.trades = {"SMA":[self.SMA_portfolio.winning_trades,self.SMA_portfolio.losing_trades],"RSI":[self.RSI_portfolio.winning_trades,self.RSI_portfolio.losing_trades],"ATR":[self.ATR_portfolio.winning_trades,self.ATR_portfolio.losing_trades]}
+
         # Quick debug prints to check series lengths line up as expected
         print("SMA portfolio length:", len(self.SMA_portfolio.portfolio))
         print("RSI portfolio length:", len(self.RSI_portfolio.portfolio))
@@ -350,6 +406,7 @@ class BacktestRun(QObject):
                 "label": self._format_label("SMA", self.SMA_portfolio, risk_pct),
                 "color": "#4CAF50",
                 "tick_indices": SMA_plot.year_tick_indices,
+                "algorithm": "SMA",
             },
             {
                 "x": RSI_plot.calendar_dates,
@@ -357,6 +414,7 @@ class BacktestRun(QObject):
                 "label": self._format_label("RSI", self.RSI_portfolio, risk_pct),
                 "color": "#AFAA4C",
                 "tick_indices": RSI_plot.year_tick_indices,
+                "algorithm": "RSI",
             },
             {
                 "x": ATR_plot.calendar_dates,
@@ -364,16 +422,24 @@ class BacktestRun(QObject):
                 "label": self._format_label("ATR", self.ATR_portfolio, risk_pct),
                 "color": "#494394",
                 "tick_indices": ATR_plot.year_tick_indices,
+                "algorithm": "ATR",
             },
             {
                 "x": savings_series["x"],
                 "y": savings_series["y"],
                 "label": savings_series["label"],
                 "color": "#888888",
+                "algorithm": "SAVINGS",
             },
         ]
+        all_trades = {"ATR":self.atr_signals}
+
+        results_data = self.data_results(plottting_data,self.all_signals,self.trades,self)
+        
         print(RSI_plot.portfolio_plot)
         print(savings_series["y"])
         # Unlock the results button and push the plotted series to the results screen
         self.ready_to_results.emit()
-        self.results_ready.emit(plottting_data)
+        self.results_ready.emit([plottting_data,results_data])
+
+    

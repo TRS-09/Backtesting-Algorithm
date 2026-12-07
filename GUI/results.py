@@ -253,9 +253,17 @@ class Results(QWidget):
             linestyle="--",
         )
 
-    def update_graph(self, series_list, title="Portfolio Performance", include_savings=True):
+
+    def update_graph(self, results_data, title="Portfolio Performance", include_savings=True):
+        #results data contains [plotting_data, text analysis]
+
         # series_list comes from BacktestRun.results_ready: one dict per strategy and one for savings.
         # Each dict contains matching x/y lists, plus an optional label, color, and tick_indices.
+        series_list = results_data[0]
+        text_analysis = results_data[1] # {algorithm_name: [profit,return_pct,max_drawdown,num_trades,win_rate]...}
+
+        self._update_text_analysis(text_analysis) #update the text portion of the screen
+
         self.ax.clear()
 
         if not series_list:
@@ -350,3 +358,45 @@ class Results(QWidget):
 
         self.fig.tight_layout()
         self.canvas.draw()
+
+    def _format_metric(self, val, suffix="", decimals=2, signed=False):
+        if val is None:
+            return "N/A"
+        try:
+            num = float(val)
+        except (TypeError, ValueError):
+            return str(val)
+        if num != num:  # NaN check
+            return "N/A"
+        fmt = f"{num:+,.{decimals}f}" if signed else f"{num:,.{decimals}f}"
+        return f"{fmt}{suffix}"
+
+    def _update_text_analysis(self, text_analysis):
+        if not text_analysis:
+            self.text_box.setPlainText("No strategy analysis available.")
+            return
+
+        sections = []
+        for algo_name, stats in text_analysis.items():  #[profit,return_pct,max_drawdown,num_trades,win_rate]
+            profit = stats[0]
+            return_pct = stats[1]
+            max_drawdown = stats[2]
+            num_trades = stats[3]
+            win_rate = stats[4]
+
+            profit_str = self._format_metric(profit, decimals=2, signed=False)
+            profit_display = (f"-£{stats[0]}" if stats[0] < 0 else f"+£{stats[0]}") if profit_str != "N/A" else "N/A"
+            return_str = self._format_metric(return_pct, suffix="%", decimals=2, signed=True)
+            dd_str = self._format_metric(max_drawdown, suffix="%", decimals=2, signed=False)
+            win_str = self._format_metric(win_rate, suffix="%", decimals=1, signed=False)
+            trades_str = "N/A" if num_trades is None else str(num_trades)
+
+            block = "\n".join([
+                f"=== {algo_name} ===",
+                f"Net Profit: {profit_display} ({return_str})",
+                f"Max Drawdown: -{dd_str}" if dd_str != "N/A" and not dd_str.startswith("-") else f"Max Drawdown: {dd_str}",
+                f"Trades: {trades_str} | Win Rate: {win_str}",
+            ])
+            sections.append(block)
+
+        self.text_box.setPlainText("\n\n".join(sections))
