@@ -279,6 +279,9 @@ class BacktestRun(QObject):
 
     results_ready = Signal(list)
     ready_to_results = Signal()
+    RSI_optimised = Signal(bool)
+    ATR_optimised = Signal(bool)
+    SMA_optimised = Signal(bool)
 
     def __init__(self, logic_handler):
         super().__init__()
@@ -339,6 +342,9 @@ class BacktestRun(QObject):
             self.Signals.rsi_overbought = best_overbought
             self.Signals.rsi_oversold = best_oversold
             print(f"[DEBUG][backtest] Optimized RSI thresholds applied: overbought={best_overbought}, oversold={best_oversold}")
+
+            #update the labels on the homescreen
+            self.RSI_optimised.emit(True)
 
         self.sma_signals = self.Signals.moving_average()
         self.rsi_signals = self.Signals.RSI_signals()

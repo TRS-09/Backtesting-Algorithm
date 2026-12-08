@@ -89,6 +89,9 @@ home.run_backtest.connect(run_portfolio_if_ready)
 Backtest1.results_ready.connect(results.update_graph)  # emits plotting_data, a list containing all the x,y values to plot onto the graph. [{RSI dict},{SMA dict}...]
 Backtest1.ready_to_results.connect(home.set_results_button_green)
 
+#once the RSI has been optimised, signal is emmited and then changes the trained value to be true
+Backtest1.RSI_optimised.connect(lambda: home.set_rsi_trained(True))
+
 # call the backtest saving function
 file_name = "Backtest_Report_" + str(datetime.now().strftime("%S%f")) + ".pdf"
 downloads_pdf = os.path.join(os.path.expanduser("~"), "Downloads", file_name)
