@@ -3,7 +3,7 @@ from termcolor import colored
 from calculate_signals import IndicatorCalculator
 from csv_processing import file_find_select, ProcessCSV
 from portfolio import Portfolio
-from rsi_range import best_RSI_range
+from Logic.algorithm_optimization import best_RSI_range
 from plot_run import PlotData
 
 # Base RSI lookback. The RSI strategy later uses `period + 2` to match the original offsets.

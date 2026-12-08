@@ -5,6 +5,9 @@ from Logic.csv_processing import ProcessCSV
 from Logic.calculate_signals import IndicatorCalculator
 from Logic.portfolio import Portfolio
 
+#algorithm optimisation
+from Logic.algorithm_optimization import optimise_RSI
+
 
 # ============================================================
 # PLOTTING DATA PREP
@@ -282,6 +285,18 @@ class BacktestRun(QObject):
         # Keep the input-state object; calculate_signals fills CSV and strategy data for a run.
         self.logic = logic_handler
         self.CSV = None
+        self.optimise_SMA_bool = False
+        self.optimise_ATR_bool = False
+        self.optimise_RSI_bool = False
+
+    #recieve the signals from the home screen
+    def recieve_optimise_SMA(self,value:bool):
+        self.optimise_SMA_bool = value
+    def recieve_optimise_ATR(self,value:bool):
+        self.optimise_ATR_bool = value
+    def recieve_optimise_RSI(self,value:bool):
+        self.optimise_RSI_bool = value
+        print("rsi - to",value)
 
     def calculate_signals(self):
         # Load the selected CSV window, then calculate SMA, RSI, and ATR signal lists.
@@ -302,6 +317,28 @@ class BacktestRun(QObject):
             self.logic.sma_fast, self.logic.sma_slow, self.logic.sma_min_days,
             self.logic.atr_period, self.logic.atr_multiplier, self.logic.atr_cooldown
         )
+
+        #if the user has selected to optimise the best RSI value, find the best overbuy and oversell point, then set the signal object attributes to this 
+        if self.optimise_RSI_bool:
+            risk_pct = float(self.logic.base_settings[2])
+            risk_decimal = risk_pct / 100.0
+            starting_cash = float(self.logic.base_settings[1])
+            best_overbought, best_oversold = optimise_RSI(
+                risk_percentage=risk_decimal,
+                starting_cash=starting_cash,
+                opens=self.CSV.opens,
+                slippage=0.001,
+                fees=bool(self.logic.base_settings[0]),
+                period=self.logic.rsi_period,
+                closes=self.CSV.closes,
+                dates=self.CSV.dates,
+                minimum_days=self.logic.sma_min_days,
+                lows=self.CSV.lows,
+                highs=self.CSV.highs,
+            )
+            self.Signals.rsi_overbought = best_overbought
+            self.Signals.rsi_oversold = best_oversold
+            print(f"[DEBUG][backtest] Optimized RSI thresholds applied: overbought={best_overbought}, oversold={best_oversold}")
 
         self.sma_signals = self.Signals.moving_average()
         self.rsi_signals = self.Signals.RSI_signals()
@@ -458,7 +495,6 @@ class BacktestRun(QObject):
 
         results_data = self.data_results(plottting_data,self.all_signals,self.trades,self)
         
-        print(f"[DEBUG][backtest] Full RSI calendar-aligned portfolio values: {RSI_plot.portfolio_plot}")
         print(f"[DEBUG][backtest] Savings benchmark balances: {savings_series['y']}")
         # Unlock the results button and push the plotted series to the results screen
         print(f"[DEBUG][backtest] Emitting completed results: plotted_series={len(plottting_data)}, analyzed_strategies={len(results_data)}, result_names={[item.get('algorithm') for item in plottting_data]}")

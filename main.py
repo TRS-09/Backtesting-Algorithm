@@ -22,6 +22,7 @@ from PySide6.QtPrintSupport import QPrinter
 #filename seconds
 from datetime import datetime
 
+print("----------------------------------------------------------------------------------------------")
 app = QApplication(sys.argv)
 print("[DEBUG][main] Qt application created; constructing screens and backtest state")
 
@@ -95,6 +96,8 @@ results.save_results.connect(
     lambda: save_backtest_pdf(downloads_pdf, results.fig, logic_handler, results.text_analysis)
 )
 
+#optimise algorithms signal recieving
+setting.optimise_rsi.connect(Backtest1.recieve_optimise_RSI)
 # ------------------------------------------------------------
 # Results saver
 # ------------------------------------------------------------

@@ -1,6 +1,7 @@
 from PySide6.QtCore import Qt, Signal
 from PySide6.QtGui import QFont
 from PySide6.QtWidgets import (
+    QCheckBox,
     QComboBox,
     QFrame,
     QHBoxLayout,
@@ -15,6 +16,7 @@ from PySide6.QtWidgets import (
 class SettingsScreen(QWidget):
   go_home = Signal()
   settings_applied = Signal(dict)
+  optimise_rsi = Signal(bool)
 
   def __init__(self):
     super().__init__()
@@ -147,6 +149,11 @@ class SettingsScreen(QWidget):
             QComboBox:hover {
                 border-color: #888;
             }
+            QComboBox:disabled {
+                background-color: #222;
+                color: #666;
+                border-color: #383838;
+            }
             QComboBox::drop-down {
                 border: none;
                 padding-right: 8px;
@@ -216,6 +223,42 @@ class SettingsScreen(QWidget):
     row3.addWidget(self.rsi_oversold_box)
     box.addLayout(row3)
 
+    # optimise_rsi toggle row
+    row_opt = QHBoxLayout()
+    opt_lbl = QLabel(
+        'Optimise RSI: <span style="color: #888; font-size: 13px;">Disable'
+        " manual overbought and oversold selection.</span>"
+    )
+    opt_lbl.setStyleSheet("color: #d0d0d0; font-size: 16px;")
+
+    self.optimise_rsi_toggle = QCheckBox()
+    self.optimise_rsi_toggle.setChecked(False)
+    self.optimise_rsi_toggle.setStyleSheet("""
+            QCheckBox {
+                spacing: 8px;
+            }
+            QCheckBox::indicator {
+                width: 44px;
+                height: 24px;
+                border-radius: 12px;
+                background-color: #444;
+                border: 1px solid #666;
+            }
+            QCheckBox::indicator:checked {
+                background-color: #388238;
+                border: 1px solid #45a045;
+            }
+            QCheckBox::indicator:unchecked:hover,
+            QCheckBox::indicator:checked:hover {
+                border-color: #999;
+            }
+        """)
+    self.optimise_rsi_toggle.toggled.connect(self._on_optimise_rsi_toggled)
+
+    row_opt.addWidget(opt_lbl, stretch=1)
+    row_opt.addWidget(self.optimise_rsi_toggle)
+    box.addLayout(row_opt)
+
     # RSI Period row
     row_period = QHBoxLayout()
     period_lbl = QLabel(
@@ -235,6 +278,14 @@ class SettingsScreen(QWidget):
     box.addLayout(row_period)
 
     return frame
+
+  def _on_optimise_rsi_toggled(self, checked: bool):
+    # Disable manual overbought and oversold inputs when optimise_rsi is on.
+    allow_manual = not checked
+    self.rsi_over_box.setEnabled(allow_manual)
+    self.rsi_oversold_box.setEnabled(allow_manual)
+    self.optimise_rsi.emit(checked)
+
 
   # -----------------------------
   # EMA/SMA Settings Box
@@ -416,6 +467,7 @@ class SettingsScreen(QWidget):
   def emit_settings(self):
     # Read dropdown text into a settings dict and send it to the logic handler.
     settings_data = {
+        "optimise_rsi": self.optimise_rsi_toggle.isChecked(),
         "rsi_overbought": self.rsi_over_box.currentText(),
         "rsi_oversold": self.rsi_oversold_box.currentText(),
         "rsi_period": self.rsi_period_box.currentText(),
