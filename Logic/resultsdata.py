@@ -6,7 +6,7 @@ from Logic.calculate_signals import IndicatorCalculator
 from Logic.portfolio import Portfolio
 
 #algorithm optimisation
-from Logic.algorithm_optimization import optimise_RSI
+from Logic.algorithm_optimization import optimise_RSI,optimise_SMA
 
 
 # ============================================================
@@ -295,11 +295,13 @@ class BacktestRun(QObject):
     #recieve the signals from the home screen
     def recieve_optimise_SMA(self,value:bool):
         self.optimise_SMA_bool = value
+        print("sma to ",value)
     def recieve_optimise_ATR(self,value:bool):
         self.optimise_ATR_bool = value
+        print("atr to ",value)
     def recieve_optimise_RSI(self,value:bool):
         self.optimise_RSI_bool = value
-        print("rsi - to",value)
+        print("rsi to ",value)
 
     def calculate_signals(self):
         # Load the selected CSV window, then calculate SMA, RSI, and ATR signal lists.
@@ -339,12 +341,39 @@ class BacktestRun(QObject):
                 lows=self.CSV.lows,
                 highs=self.CSV.highs,
             )
-            self.Signals.rsi_overbought = best_overbought
-            self.Signals.rsi_oversold = best_oversold
+
+            self.Signals.rsi_overbought = self.Signals.previous_rsi_overbought = best_overbought
+            self.Signals.rsi_oversold = self.Signals.previous_rsi_oversold = best_oversold 
             print(f"[DEBUG][backtest] Optimized RSI thresholds applied: overbought={best_overbought}, oversold={best_oversold}")
 
             #update the labels on the homescreen
             self.RSI_optimised.emit(True)
+
+        #optmise the SMA algorithm (fast and slow)
+        if self.optimise_SMA_bool:
+            risk_pct = float(self.logic.base_settings[2])
+            risk_decimal = risk_pct / 100.0
+            starting_cash = float(self.logic.base_settings[1])
+            best_fast,best_slow = optimise_SMA(
+                risk_percentage=risk_decimal,
+                starting_cash=starting_cash,
+                opens=self.CSV.opens,
+                slippage=0.001,
+                fees=bool(self.logic.base_settings[0]),
+                closes=self.CSV.closes,
+                dates=self.CSV.dates,
+                minimum_days=self.logic.sma_min_days,
+                lows=self.CSV.lows,
+                highs=self.CSV.highs,
+            )
+
+            self.Signals.sma_fast = self.Signals.previous_sma_fast = best_fast
+            self.Signals.sma_slow = self.Signals.previous_sma_slow = best_slow
+            print(f"[DEBUG][backtest] Optimized SMA thresholds applied: fast={best_fast}, slow={best_slow}")
+
+            #update the labels on the homescreen
+            self.SMA_optimised.emit(True)
+
 
         self.sma_signals = self.Signals.moving_average()
         self.rsi_signals = self.Signals.RSI_signals()

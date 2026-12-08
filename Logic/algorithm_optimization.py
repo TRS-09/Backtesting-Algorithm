@@ -51,4 +51,71 @@ def optimise_RSI(risk_percentage,starting_cash,opens,slippage,fees,period,closes
     print(f"[DEBUG][RSI-optimization] Search complete: selected_overbought={best_overbuy}, selected_oversold={best_oversell}, best_profit={highest}")
     return best_overbuy, best_oversell
 
+# Search SMA fast/slow pairs using the current indicator and portfolio APIs.
+def optimise_SMA(
+    risk_percentage,
+    starting_cash,
+    opens,
+    slippage,
+    fees,
+    closes,
+    dates,
+    minimum_days,
+    lows,
+    highs,
+):
+  # Keep a valid fallback pair in case candidate signals have no usable data.
+  best_fast = 10
+  best_slow = 30
+  highest = float("-inf")
 
+  fast_candidates = [5, 10, 15, 20, 25, 30]
+  slow_candidates = [20, 30, 40, 50, 60, 70, 80, 90, 100]
+
+  print(
+      "[DEBUG][SMA-optimization] Starting fast/slow search:"
+      f" closes={len(closes)}, opens={len(opens)},"
+      f" minimum_days={minimum_days}, risk_fraction={risk_percentage},"
+      f" fees_enabled={fees}"
+  )
+
+  for fast in fast_candidates:
+    for slow in slow_candidates:
+      # Fast MA should stay shorter than slow MA for a standard crossover setup.
+      if fast >= slow:
+        continue
+
+      calculator = IndicatorCalculator(
+          closes=closes,
+          dates=dates,
+          lows=lows,
+          highs=highs,
+          sma_fast=int(fast),
+          sma_slow=int(slow),
+          sma_min_days=int(minimum_days),
+      )
+      candidate_signals = calculator.moving_average()
+
+      # Match BacktestRun.run_portfolio's SMA price offset of 1.
+      candidate_portfolio = Portfolio(
+          opens,
+          risk_percentage,
+          starting_cash,
+          slippage,
+          fees,
+          candidate_signals,
+          1,
+      )
+      candidate_profit = candidate_portfolio.profit
+
+      if candidate_profit > highest:
+        highest = candidate_profit
+        best_fast = fast
+        best_slow = slow
+
+  print(
+      "[DEBUG][SMA-optimization] Search complete:"
+      f" selected_fast={best_fast}, selected_slow={best_slow},"
+      f" best_profit={highest}"
+  )
+  return best_fast, best_slow

@@ -16,17 +16,22 @@ class IndicatorCalculator:
         self.rsi_overbought = rsi_overbought
         self.rsi_oversold = rsi_oversold
         self.rsi_period = rsi_period
+        self.previous_rsi_overbought = 0
+        self.previous_rsi_oversold = 0
 
         # SMA Settings
         self.sma_fast = sma_fast
         self.sma_slow = sma_slow
         self.sma_min_days = sma_min_days
+        self.previous_sma_slow = 0
+        self.previous_sma_fast = 0
 
         # ATR Settings
         self.atr_period = atr_period
         self.atr_multiplier = atr_multiplier
         self.atr_cooldown = atr_cooldown
         print(f"[DEBUG][indicators] Calculator initialized: closes={len(self.closes)}, dates={len(self.dates)}, highs={len(self.highs)}, lows={len(self.lows)}, RSI(period={self.rsi_period}, overbought={self.rsi_overbought}, oversold={self.rsi_oversold}), SMA(fast={self.sma_fast}, slow={self.sma_slow}, cooldown={self.sma_min_days}), ATR(period={self.atr_period}, multiplier={self.atr_multiplier}, cooldown={self.atr_cooldown})")
+
 
     def moving_average(self):
         # Return one BUY/SELL/HOLD signal per close, using fast and slow close averages.

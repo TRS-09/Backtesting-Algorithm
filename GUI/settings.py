@@ -17,6 +17,8 @@ class SettingsScreen(QWidget):
   go_home = Signal()
   settings_applied = Signal(dict)
   optimise_rsi = Signal(bool)
+  optimise_sma = Signal(bool)
+  optimise_atr = Signal(bool)
 
   def __init__(self):
     super().__init__()
@@ -166,6 +168,33 @@ class SettingsScreen(QWidget):
             }
         """
 
+  def build_optimise_toggle(self, handler):
+    # Shared toggle switch styling for indicator optimisation checkboxes.
+    toggle = QCheckBox()
+    toggle.setChecked(False)
+    toggle.setStyleSheet("""
+            QCheckBox {
+                spacing: 8px;
+            }
+            QCheckBox::indicator {
+                width: 44px;
+                height: 24px;
+                border-radius: 12px;
+                background-color: #444;
+                border: 1px solid #666;
+            }
+            QCheckBox::indicator:checked {
+                background-color: #388238;
+                border: 1px solid #45a045;
+            }
+            QCheckBox::indicator:unchecked:hover,
+            QCheckBox::indicator:checked:hover {
+                border-color: #999;
+            }
+        """)
+    toggle.toggled.connect(handler)
+    return toggle
+
   # -----------------------------
   # RSI Settings Box
   # -----------------------------
@@ -231,29 +260,9 @@ class SettingsScreen(QWidget):
     )
     opt_lbl.setStyleSheet("color: #d0d0d0; font-size: 16px;")
 
-    self.optimise_rsi_toggle = QCheckBox()
-    self.optimise_rsi_toggle.setChecked(False)
-    self.optimise_rsi_toggle.setStyleSheet("""
-            QCheckBox {
-                spacing: 8px;
-            }
-            QCheckBox::indicator {
-                width: 44px;
-                height: 24px;
-                border-radius: 12px;
-                background-color: #444;
-                border: 1px solid #666;
-            }
-            QCheckBox::indicator:checked {
-                background-color: #388238;
-                border: 1px solid #45a045;
-            }
-            QCheckBox::indicator:unchecked:hover,
-            QCheckBox::indicator:checked:hover {
-                border-color: #999;
-            }
-        """)
-    self.optimise_rsi_toggle.toggled.connect(self._on_optimise_rsi_toggled)
+    self.optimise_rsi_toggle = self.build_optimise_toggle(
+        self._on_optimise_rsi_toggled
+    )
 
     row_opt.addWidget(opt_lbl, stretch=1)
     row_opt.addWidget(self.optimise_rsi_toggle)
@@ -285,7 +294,6 @@ class SettingsScreen(QWidget):
     self.rsi_over_box.setEnabled(allow_manual)
     self.rsi_oversold_box.setEnabled(allow_manual)
     self.optimise_rsi.emit(checked)
-
 
   # -----------------------------
   # EMA/SMA Settings Box
@@ -362,7 +370,30 @@ class SettingsScreen(QWidget):
     row_min.addWidget(self.sma_min_box)
     box.addLayout(row_min)
 
+    # optimise_sma toggle row
+    row_opt_sma = QHBoxLayout()
+    opt_sma_lbl = QLabel(
+        'Optimise SMA: <span style="color: #888; font-size: 13px;">Disable'
+        " manual fast and slow MA selection.</span>"
+    )
+    opt_sma_lbl.setStyleSheet("color: #d0d0d0; font-size: 16px;")
+
+    self.optimise_sma_toggle = self.build_optimise_toggle(
+        self._on_optimise_sma_toggled
+    )
+
+    row_opt_sma.addWidget(opt_sma_lbl, stretch=1)
+    row_opt_sma.addWidget(self.optimise_sma_toggle)
+    box.addLayout(row_opt_sma)
+
     return frame
+
+  def _on_optimise_sma_toggled(self, checked: bool):
+    # Disable manual fast and slow MA inputs when optimise_sma is on.
+    allow_manual = not checked
+    self.sma_fast_box.setEnabled(allow_manual)
+    self.sma_slow_box.setEnabled(allow_manual)
+    self.optimise_sma.emit(checked)
 
   # -----------------------------
   # ATR Settings Box
@@ -440,7 +471,29 @@ class SettingsScreen(QWidget):
     row_min.addWidget(self.atr_cooldown_box)
     box.addLayout(row_min)
 
+    # optimise_atr toggle row
+    row_opt_atr = QHBoxLayout()
+    opt_atr_lbl = QLabel(
+        'Optimise ATR: <span style="color: #888; font-size: 13px;">Disable'
+        " manual ATR multiplier selection.</span>"
+    )
+    opt_atr_lbl.setStyleSheet("color: #d0d0d0; font-size: 16px;")
+
+    self.optimise_atr_toggle = self.build_optimise_toggle(
+        self._on_optimise_atr_toggled
+    )
+
+    row_opt_atr.addWidget(opt_atr_lbl, stretch=1)
+    row_opt_atr.addWidget(self.optimise_atr_toggle)
+    box.addLayout(row_opt_atr)
+
     return frame
+
+  def _on_optimise_atr_toggled(self, checked: bool):
+    # Disable manual ATR multiplier input when optimise_atr is on.
+    allow_manual = not checked
+    self.atr_mult_box.setEnabled(allow_manual)
+    self.optimise_atr.emit(checked)
 
   def build_run_button(self):
     # Return the button that submits the currently selected settings.
@@ -471,13 +524,18 @@ class SettingsScreen(QWidget):
         "rsi_overbought": self.rsi_over_box.currentText(),
         "rsi_oversold": self.rsi_oversold_box.currentText(),
         "rsi_period": self.rsi_period_box.currentText(),
+        "optimise_sma": self.optimise_sma_toggle.isChecked(),
         "sma_fast": self.sma_fast_box.currentText(),
         "sma_slow": self.sma_slow_box.currentText(),
         "sma_min_days": self.sma_min_box.currentText(),
+        "optimise_atr": self.optimise_atr_toggle.isChecked(),
         "atr_period": self.atr_period_box.currentText(),
         "atr_multiplier": self.atr_mult_box.currentText(),
         "atr_cooldown": self.atr_cooldown_box.currentText(),
     }
 
-    print(f"[DEBUG][GUI][settings] Applying indicator configuration: {settings_data}")
+    print(
+        "[DEBUG][GUI][settings] Applying indicator configuration:"
+        f" {settings_data}"
+    )
     self.settings_applied.emit(settings_data)

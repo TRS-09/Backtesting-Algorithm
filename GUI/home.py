@@ -21,6 +21,7 @@ class HomeScreen(QWidget):
   base_settings = Signal(list)
   run_backtest = Signal()
   go_info = Signal()
+  use_trained_values = Signal()
 
   def __init__(self):
     super().__init__()
@@ -28,14 +29,14 @@ class HomeScreen(QWidget):
     # Assemble the home screen from its reusable layout and control builders.
     # Main layout setup
     layout = QVBoxLayout()
-    layout.setSpacing(25)
-    layout.setContentsMargins(40, 30, 40, 40)
+    layout.setSpacing(18)
+    layout.setContentsMargins(40, 24, 40, 28)
 
     # Header section
     layout.addWidget(self.build_title())
     layout.addWidget(self.build_divider())
     layout.addWidget(self.build_welcome_text())
-    layout.addSpacing(10)
+    layout.addSpacing(6)
 
     # Navigation options
     layout.addLayout(self.build_strategy_row())
@@ -43,7 +44,7 @@ class HomeScreen(QWidget):
     layout.addLayout(self.build_results_row())
 
     # Account & Risk Settings panel
-    layout.addSpacing(10)
+    layout.addSpacing(6)
     layout.addWidget(self.build_portfolio_box())
     layout.addWidget(self.build_training_status_box())
 
@@ -98,7 +99,7 @@ class HomeScreen(QWidget):
                 background-color: #555;
                 color: white;
                 font-size: 20px;
-                padding: 22px 10px;
+                padding: 20px 10px;
                 border-radius: 6px;
             }
             QPushButton:hover {
@@ -146,7 +147,7 @@ class HomeScreen(QWidget):
                 background-color: #555;
                 color: white;
                 font-size: 20px;
-                padding: 22px 10px;
+                padding: 20px 10px;
                 border-radius: 6px;
             }
             QPushButton:hover {
@@ -175,7 +176,7 @@ class HomeScreen(QWidget):
                 background-color: #823838;
                 color: white;
                 font-size: 20px;
-                padding: 22px 10px;
+                padding: 20px 10px;
                 border-radius: 6px;
             }
             QPushButton:hover {
@@ -211,8 +212,8 @@ class HomeScreen(QWidget):
         """)
 
     main_box = QVBoxLayout(frame)
-    main_box.setContentsMargins(20, 16, 20, 16)
-    main_box.setSpacing(14)
+    main_box.setContentsMargins(20, 12, 20, 12)
+    main_box.setSpacing(10)
 
     header = QLabel("Account & Risk Settings")
     header.setStyleSheet(
@@ -324,7 +325,7 @@ class HomeScreen(QWidget):
     return frame
 
   def build_training_status_box(self):
-    # Display whether RSI, SMA, and ATR are trained or untrained.
+    # Compact status row for RSI, SMA, and ATR with a button to use trained values.
     frame = QFrame()
     frame.setObjectName("TrainingStatusFrame")
     frame.setStyleSheet("""
@@ -338,13 +339,9 @@ class HomeScreen(QWidget):
             }
         """)
 
-    box = QVBoxLayout(frame)
-    box.setContentsMargins(20, 16, 20, 16)
-    box.setSpacing(8)
-
-    header = QLabel("Strategy Training Status")
-    header.setStyleSheet("color: white; font-weight: bold; font-size: 18px;")
-    box.addWidget(header)
+    row = QHBoxLayout(frame)
+    row.setContentsMargins(20, 10, 20, 10)
+    row.setSpacing(28)
 
     self.rsi_status_lbl = QLabel()
     self.sma_status_lbl = QLabel()
@@ -352,7 +349,26 @@ class HomeScreen(QWidget):
 
     for lbl in (self.rsi_status_lbl, self.sma_status_lbl, self.atr_status_lbl):
       lbl.setStyleSheet("color: #d0d0d0; font-size: 15px;")
-      box.addWidget(lbl)
+      row.addWidget(lbl)
+
+    row.addStretch()
+
+    self.use_trained_btn = QPushButton("Use trained values")
+    self.use_trained_btn.setStyleSheet("""
+            QPushButton {
+                background-color: #555;
+                color: white;
+                font-size: 14px;
+                font-weight: bold;
+                padding: 6px 14px;
+                border-radius: 4px;
+            }
+            QPushButton:hover {
+                background-color: #666;
+            }
+        """)
+    self.use_trained_btn.clicked.connect(self.use_trained_values.emit)
+    row.addWidget(self.use_trained_btn)
 
     self.set_training_status(rsi=False, sma=False, atr=False)
     return frame
@@ -377,7 +393,7 @@ class HomeScreen(QWidget):
                 color: white;
                 font-size: 20px;
                 font-weight: bold;
-                padding: 16px 48px;
+                padding: 14px 48px;
                 border-radius: 6px;
             }
             QPushButton:hover {
@@ -428,7 +444,7 @@ class HomeScreen(QWidget):
                     background-color: #388238;
                     color: white;
                     font-size: 20px;
-                    padding: 22px 10px;
+                    padding: 20px 10px;
                     border-radius: 6px;
                 }
                 QPushButton:hover {
@@ -445,7 +461,7 @@ class HomeScreen(QWidget):
                     background-color: #555;
                     color: white;
                     font-size: 20px;
-                    padding: 22px 10px;
+                    padding: 20px 10px;
                     border-radius: 6px;
                 }
                 QPushButton:hover {
@@ -484,7 +500,7 @@ class HomeScreen(QWidget):
                 color: white;
                 font-size: 20px;
                 font-weight: bold;
-                padding: 16px 48px;
+                padding: 14px 48px;
                 border-radius: 6px;
             }
             QPushButton:hover {
@@ -503,7 +519,7 @@ class HomeScreen(QWidget):
                 background-color: #3E6B43;
                 color: white;
                 font-size: 20px;
-                padding: 22px 10px;
+                padding: 20px 10px;
                 border-radius: 6px;
             }
             QPushButton:hover {
