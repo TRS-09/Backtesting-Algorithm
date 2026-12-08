@@ -92,6 +92,9 @@ Backtest1.ready_to_results.connect(home.set_results_button_green)
 #once the algorithm has been optimised, signal is emmited and then changes the trained value to be true
 Backtest1.RSI_optimised.connect(lambda: home.set_rsi_trained(True))
 Backtest1.SMA_optimised.connect(lambda: home.set_sma_trained(True))
+Backtest1.ATR_optimised.connect(lambda: home.set_atr_trained(True))
+
+
 
 # call the backtest saving function
 file_name = "Backtest_Report_" + str(datetime.now().strftime("%S%f")) + ".pdf"
@@ -103,6 +106,7 @@ results.save_results.connect(
 #optimise algorithms signal recieving
 setting.optimise_rsi.connect(Backtest1.recieve_optimise_RSI)
 setting.optimise_sma.connect(Backtest1.recieve_optimise_SMA)
+setting.optimise_atr.connect(Backtest1.recieve_optimise_ATR)
 
 #home.use_trained_values.connect(Backtest1.use_trained_values)
 # ------------------------------------------------------------

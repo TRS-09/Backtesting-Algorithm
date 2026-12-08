@@ -119,3 +119,68 @@ def optimise_SMA(
       f" best_profit={highest}"
   )
   return best_fast, best_slow
+
+# Search ATR multiplier values using the current indicator and portfolio APIs.
+def optimise_ATR(
+    risk_percentage,
+    starting_cash,
+    opens,
+    slippage,
+    fees,
+    period,
+    cooldown,
+    closes,
+    dates,
+    lows,
+    highs,
+):
+  # Keep a valid fallback multiplier in case candidate signals have no usable data.
+  best_multiplier = 1.5
+  highest = float("-inf")
+
+  multiplier_candidates = [1.0, 1.25, 1.5, 2.0, 2.5, 3.0]
+
+  print(
+      "[DEBUG][ATR-optimization] Starting multiplier search:"
+      f" closes={len(closes)}, opens={len(opens)}, period={period},"
+      f" cooldown={cooldown}, risk_fraction={risk_percentage},"
+      f" fees_enabled={fees}"
+  )
+
+  for multiplier in multiplier_candidates:
+    calculator = IndicatorCalculator(
+        closes=closes,
+        dates=dates,
+        lows=lows,
+        highs=highs,
+        atr_period=int(period),
+        atr_multiplier=float(multiplier),
+        atr_cooldown=int(cooldown),
+    )
+    candidate_signals = calculator.ATR_signals()
+
+    # Match BacktestRun.run_portfolio's ATR price offset of int(period).
+    candidate_portfolio = Portfolio(
+        opens,
+        risk_percentage,
+        starting_cash,
+        slippage,
+        fees,
+        candidate_signals,
+        int(period),
+    )
+    candidate_profit = candidate_portfolio.profit
+
+    if candidate_profit > highest:
+      highest = candidate_profit
+      best_multiplier = float(multiplier)
+      print(
+          "[DEBUG][ATR-optimization] New best multiplier:"
+          f" multiplier={best_multiplier}, profit={highest}"
+      )
+
+  print(
+      "[DEBUG][ATR-optimization] Search complete:"
+      f" selected_multiplier={best_multiplier}, best_profit={highest}"
+  )
+  return best_multiplier

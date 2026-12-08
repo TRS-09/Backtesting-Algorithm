@@ -6,7 +6,7 @@ from Logic.calculate_signals import IndicatorCalculator
 from Logic.portfolio import Portfolio
 
 #algorithm optimisation
-from Logic.algorithm_optimization import optimise_RSI,optimise_SMA
+from Logic.algorithm_optimization import optimise_RSI,optimise_SMA,optimise_ATR
 
 
 # ============================================================
@@ -373,6 +373,31 @@ class BacktestRun(QObject):
 
             #update the labels on the homescreen
             self.SMA_optimised.emit(True)
+
+        #if the user has selected to optimise the best RSI value, find the best overbuy and oversell point, then set the signal object attributes to this 
+        if self.optimise_ATR_bool:
+            risk_pct = float(self.logic.base_settings[2])
+            risk_decimal = risk_pct / 100.0
+            starting_cash = float(self.logic.base_settings[1])
+            best_atr_multiplier = optimise_ATR(
+                risk_percentage=risk_decimal,
+                starting_cash=starting_cash,
+                opens=self.CSV.opens,
+                slippage=0.001,
+                fees=bool(self.logic.base_settings[0]),
+                period=self.logic.atr_period,
+                cooldown=self.logic.atr_cooldown,
+                closes=self.CSV.closes,
+                dates=self.CSV.dates,
+                lows=self.CSV.lows,
+                highs=self.CSV.highs,
+            )
+
+            self.Signals.atr_multiplier = self.Signals.previous_atr_multiplier = best_atr_multiplier
+            print(f"[DEBUG][backtest] Optimized RSI thresholds applied: overbought={best_overbought}, oversold={best_oversold}")
+
+            #update the labels on the homescreen
+            self.ATR_optimised.emit(True)
 
 
         self.sma_signals = self.Signals.moving_average()

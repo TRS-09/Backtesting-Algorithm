@@ -30,6 +30,7 @@ class IndicatorCalculator:
         self.atr_period = atr_period
         self.atr_multiplier = atr_multiplier
         self.atr_cooldown = atr_cooldown
+        self.previous_atr_multiplier = 0
         print(f"[DEBUG][indicators] Calculator initialized: closes={len(self.closes)}, dates={len(self.dates)}, highs={len(self.highs)}, lows={len(self.lows)}, RSI(period={self.rsi_period}, overbought={self.rsi_overbought}, oversold={self.rsi_oversold}), SMA(fast={self.sma_fast}, slow={self.sma_slow}, cooldown={self.sma_min_days}), ATR(period={self.atr_period}, multiplier={self.atr_multiplier}, cooldown={self.atr_cooldown})")
 
 
