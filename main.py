@@ -19,7 +19,7 @@ from PySide6.QtCore import QMarginsF
 from PySide6.QtGui import QPageLayout, QPageSize, QTextDocument
 from PySide6.QtPrintSupport import QPrinter
 
-#filename seconds
+# filename seconds
 from datetime import datetime
 
 print("----------------------------------------------------------------------------------------------")
@@ -89,11 +89,13 @@ home.run_backtest.connect(run_portfolio_if_ready)
 Backtest1.results_ready.connect(results.update_graph)  # emits plotting_data, a list containing all the x,y values to plot onto the graph. [{RSI dict},{SMA dict}...]
 Backtest1.ready_to_results.connect(home.set_results_button_green)
 
-#once the algorithm has been optimised, signal is emmited and then changes the trained value to be true
+# once the algorithm has been optimised, signal is emmited and then changes the trained value to be true
 Backtest1.RSI_optimised.connect(lambda: home.set_rsi_trained(True))
 Backtest1.SMA_optimised.connect(lambda: home.set_sma_trained(True))
 Backtest1.ATR_optimised.connect(lambda: home.set_atr_trained(True))
 
+# use the trained values (previous values)
+home.use_trained_values.connect(Backtest1.use_trained_values)
 
 
 # call the backtest saving function
@@ -103,12 +105,12 @@ results.save_results.connect(
     lambda: save_backtest_pdf(downloads_pdf, results.fig, logic_handler, results.text_analysis)
 )
 
-#optimise algorithms signal recieving
+# optimise algorithms signal recieving
 setting.optimise_rsi.connect(Backtest1.recieve_optimise_RSI)
 setting.optimise_sma.connect(Backtest1.recieve_optimise_SMA)
 setting.optimise_atr.connect(Backtest1.recieve_optimise_ATR)
 
-#home.use_trained_values.connect(Backtest1.use_trained_values)
+
 # ------------------------------------------------------------
 # Results saver
 # ------------------------------------------------------------
